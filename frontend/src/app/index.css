@@ -1,11 +1,18 @@
 :root {
   color-scheme: dark;
-  --surface-0: #0e0e11;
-  --surface-1: #17171c;
-  --surface-2: #1f1f26;
-  --border-subtle: #2a2a33;
-  --text-primary: #f2f2f5;
-  --text-secondary: #9a9aa5;
+  /* Brand palette — see brand_assets/README.txt */
+  --brand-ink: #171821;
+  --brand-lime: #d7ff3f;
+  --brand-gray: #a8a9b0;
+  --brand-canvas: #f8f7f2;
+
+  --surface-0: #101118;
+  --surface-1: var(--brand-ink);
+  --surface-2: #1f2029;
+  --border-subtle: #2a2b38;
+  --text-primary: var(--brand-canvas);
+  --text-secondary: var(--brand-gray);
+  --accent: var(--brand-lime);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
@@ -40,10 +47,24 @@ body,
   flex-shrink: 0;
 }
 
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-brand img {
+  height: 20px;
+  width: 20px;
+  display: block;
+}
+
 .app-title {
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
 }
 
 .zoom-indicator {

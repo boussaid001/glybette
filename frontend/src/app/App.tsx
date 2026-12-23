@@ -9,7 +9,10 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <span className="app-title">Glybette</span>
+        <span className="app-brand">
+          <img src="/glybette-symbol.png" alt="Glybette logo" />
+          <span className="app-title">Glybette</span>
+        </span>
         <ZoomIndicator />
       </header>
       <main className="app-main">

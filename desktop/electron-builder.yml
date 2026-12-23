@@ -1,6 +1,7 @@
 appId: com.glybette.desktop
 productName: Glybette
 copyright: Copyright © 2026 Boussaid Mohamed Amine
+icon: resources/icon.png
 
 directories:
   output: release
@@ -24,6 +25,7 @@ linux:
     - AppImage
     - deb
   category: Graphics
+  syncDesktopName: true
 
 # Auto-update feed: GitHub Releases. electron-builder emits latest.yml /
 # latest-linux.yml next to the artifacts at publish time; electron-updater
