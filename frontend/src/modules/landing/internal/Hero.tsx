@@ -1,69 +1,111 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import type { ReactNode } from "react";
 
-export function Hero() {
+type HeroProps = {
+  productPreview: ReactNode;
+};
+
+type Platform = "windows" | "macos" | "linux" | "other";
+
+function detectPlatform(): Platform {
+  const ua = navigator.userAgent;
+  const platform =
+    (navigator as { userAgentData?: { platform?: string } }).userAgentData
+      ?.platform ?? ua;
+  if (/windows/i.test(platform)) return "windows";
+  if (/mac|iphone|ipad|ipod/i.test(platform)) return "macos";
+  if (/linux/i.test(platform)) return "linux";
+  return "other";
+}
+
+const platformIcons: Record<Exclude<Platform, "other">, ReactNode> = {
+  windows: (
+    <path
+      d="M3 5.8 10.3 5v5.5H3zM11.3 4.9 21 3.5v7H11.3zM3 11.5h7.3V17L3 16.2zM11.3 11.5H21v7l-9.7-1.3z"
+      fill="currentColor"
+    />
+  ),
+  macos: (
+    <path
+      d="M16.7 12.9c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3.1 2.4 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.6-1-2.7-3.8zM14.3 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.1 1.9-1 3 1.1.1 2.1-.6 2.8-1.4z"
+      fill="currentColor"
+    />
+  ),
+  linux: (
+    <>
+      <path
+        d="M12 3c-2 0-3.4 1.4-3.4 3.6 0 1.5.4 2.6.9 3.5-1.8 1.2-3 3.3-3 5.7 0 3.4 2.4 5.2 5.5 5.2s5.5-1.8 5.5-5.2c0-2.4-1.2-4.5-3-5.7.5-.9.9-2 .9-3.5C15.4 4.4 14 3 12 3z"
+        fill="currentColor"
+      />
+      <ellipse cx="12" cy="15.2" rx="3.3" ry="4" fill="#f8f7f2" />
+      <circle cx="10.9" cy="5.7" r=".65" fill="#f8f7f2" />
+      <circle cx="13.1" cy="5.7" r=".65" fill="#f8f7f2" />
+      <path d="M11 7h2l-1 1.1z" fill="#ffb36b" />
+    </>
+  ),
+};
+
+const platformLabels: Record<Platform, string> = {
+  windows: "Download for Windows",
+  macos: "Download for macOS",
+  linux: "Download for Linux",
+  other: "Download",
+};
+
+export function Hero({ productPreview }: HeroProps) {
+  const [platform] = useState(detectPlatform);
+  const icon = platform === "other" ? null : platformIcons[platform];
+
   return (
     <section className="lp-hero" id="top">
-      <div className="lp-hero-split">
-        <div className="lp-hero-copy">
-          <div className="lp-hero-badge" aria-hidden="true">
-            <img src="/brand/glybette-symbol-monochrome-white.png" alt="" />
-          </div>
-          <h1>
-            the canvas that<br />
-            keeps up with <em>your ideas.</em>
-          </h1>
-          <p className="lp-hero-sub">
-            Glybette is a free-form design editor that runs in your browser and
-            on your desktop. Fast when you are pushing pixels, precise when it
-            matters, and still there when the internet is not.
-          </p>
-          <div className="lp-hero-ctas">
-            <Link className="lp-btn lp-btn-lime" to="/editor">
-              start creating <span className="arr" aria-hidden="true">→</span>
-            </Link>
-            <a className="lp-btn lp-btn-ghost" href="https://github.com/boussaid001/glybette" target="_blank" rel="noreferrer">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.66.41.35.77 1.05.77 2.12v3.15c0 .3.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
-              star on github
-            </a>
-          </div>
-          <div className="lp-hero-platforms" aria-label="Available on web, Windows and Linux">
-            <span title="Web">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg>
-            </span>
-            <span title="Windows">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.6 4.2 21 3v8.5h-9.4zM3 12.4h7.5v7.1L3 18.4zM11.6 12.4H21V21l-9.4-1.3z"/></svg>
-            </span>
-            <span title="Linux">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-2.5 0-4.2 2.2-4.2 4.8 0 .8.1 1.5.3 2.2-1.2.7-2.1 2-2.1 3.7 0 .6.1 1.1.3 1.6-.7.5-1.3 1.2-1.3 2.2 0 1.5 1.2 2.5 2.7 2.5.4 0 .8-.1 1.1-.2.7 1 1.9 1.7 3.2 1.7s2.5-.7 3.2-1.7c.3.1.7.2 1.1.2 1.5 0 2.7-1 2.7-2.5 0-1-.6-1.7-1.3-2.2.2-.5.3-1 .3-1.6 0-1.7-.9-3-2.1-3.7.2-.7.3-1.4.3-2.2C16.2 4.2 14.5 2 12 2z"/></svg>
-            </span>
-            <small>web · windows · linux — same editor</small>
-          </div>
-        </div>
-
-        <div className="lp-hero-visual">
-          <div className="lp-hero-panel" aria-hidden="true" />
-          <div className="lp-stage" role="img" aria-label="Preview of the Glybette editor canvas with shapes, text and selection tools">
-            <div className="lp-stage-bar">
-              <i /><i /><i />
-              <span>untitled-design — Glybette</span>
-            </div>
-            <div className="lp-stage-canvas">
-              <div className="lp-sh lp-sh-circle" />
-              <div className="lp-sh lp-sh-rect" />
-              <div className="lp-sh lp-sh-text">
-                <b>Design is thinking made visual.</b>
-                <i /><i />
-              </div>
-              <div className="lp-sh lp-sh-pill">Drag me anywhere</div>
-              <div className="lp-sh lp-sh-select" />
-              <svg className="lp-sh lp-sh-squiggle" viewBox="0 0 120 60" aria-hidden="true">
-                <path d="M4 40 C 24 4, 44 56, 64 22 S 104 44, 116 16" fill="none" stroke="#ffb36b" strokeWidth="6" strokeLinecap="round" />
+      <div className="lp-wrap lp-hero-inner">
+        <h1>Design on a canvas built for momentum.</h1>
+        <p className="lp-hero-sub">
+          Glybette brings an infinite canvas, direct manipulation, and
+          local-first files into one focused editor for the browser and desktop.
+        </p>
+        <div className="lp-hero-ctas">
+          <a
+            className="lp-btn lp-btn-secondary lp-btn-download"
+            href="https://github.com/boussaid001/glybette/releases"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {icon ? (
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                aria-hidden="true"
+              >
+                {icon}
               </svg>
-            </div>
-          </div>
-          <div className="lp-chip lp-chip-1"><i style={{ background: "#63e6b8" }} />Objects snap into place</div>
-          <div className="lp-chip lp-chip-2"><i style={{ background: "#171821" }} />60 fps, thousands of elements</div>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
+            {platformLabels[platform]}
+          </a>
         </div>
+        <ul className="lp-hero-facts" aria-label="Product foundations">
+          <li>Infinite canvas</li>
+          <li>Local-first files</li>
+          <li>Open exports</li>
+        </ul>
+        <div className="lp-product">{productPreview}</div>
       </div>
     </section>
   );

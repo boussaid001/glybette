@@ -1,20 +1,23 @@
-const items = [
-  "Infinite canvas",
-  "Pixel precision",
-  "Offline-first",
-  "Web & desktop",
-  "Gesture-smart tools",
-  "Open formats",
+const foundations = [
+  { value: "World-space", label: "camera and grid" },
+  { value: "Local-first", label: "project files" },
+  { value: "Open", label: "export formats" },
+  { value: "Web + desktop", label: "one editor" },
 ];
 
 export function Strip() {
-  const row = items.map((t) => <span key={t}>{t}</span>);
   return (
-    <div className="lp-strip" aria-hidden="true">
-      <div className="lp-strip-track">
-        {row}
-        {row}
+    <section className="lp-strip" aria-label="Product foundations">
+      <div className="lp-wrap">
+        <ul>
+          {foundations.map((item) => (
+            <li key={item.value}>
+              <strong>{item.value}</strong>
+              <span>{item.label}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+    </section>
   );
 }

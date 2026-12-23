@@ -1,46 +1,42 @@
 import { useEffect } from "react";
+import type { ReactNode } from "react";
 import { Nav } from "./Nav";
 import { Hero } from "./Hero";
 import { Strip } from "./Strip";
 import { Features } from "./Features";
 import { Ecosystem } from "./Ecosystem";
-import { UseCases } from "./UseCases";
+import { Automation } from "./Automation";
 import { Gallery } from "./Gallery";
 import { Connect } from "./Connect";
+import { Pricing } from "./Pricing";
 import { FinalCTA } from "./FinalCTA";
 import { Footer } from "./Footer";
 import "./landing.css";
 
-export function LandingPage() {
+type LandingPageProps = {
+  productPreview: ReactNode;
+};
+
+export function LandingPage({ productPreview }: LandingPageProps) {
   useEffect(() => {
-    document.title = "Glybette — the canvas that keeps up with your ideas";
-    const els = document.querySelectorAll(".lp-reveal");
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            e.target.classList.add("in");
-            io.unobserve(e.target);
-          }
-        }
-      },
-      { threshold: 0.12 },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    document.title = "Glybette · a fast canvas for visual work";
   }, []);
 
   return (
     <div className="lp">
+      <a className="lp-skip" href="#main">
+        Skip to content
+      </a>
       <Nav />
-      <main>
-        <Hero />
+      <main id="main">
+        <Hero productPreview={productPreview} />
         <Strip />
         <Features />
         <Ecosystem />
-        <UseCases />
+        <Automation />
         <Gallery />
         <Connect />
+        <Pricing />
         <FinalCTA />
       </main>
       <Footer />

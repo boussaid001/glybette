@@ -1,70 +1,170 @@
 export function Ecosystem() {
   return (
-    <section className="lp-eco" id="surfaces">
+    <section className="lp-section lp-dark-section" id="surfaces">
       <div className="lp-wrap">
-        <div className="lp-sec-head lp-reveal">
-          <span className="lp-eyebrow" style={{ color: "rgba(248,247,242,0.5)" }}>Surfaces</span>
-          <h2>One editor. Everywhere you work.</h2>
+        <div className="lp-section-head">
+          <h2>One editor. Two ways in.</h2>
           <p>
-            The browser when you are passing through, the desktop when you mean
-            business. Same engine underneath — pick the surface, keep the craft.
+            Same canvas, same files. Open it in a tab or keep it on your
+            machine.
           </p>
         </div>
 
-        <div className="lp-eco-grid">
-          <article className="lp-eco-card lp-reveal">
-            <span className="tag">Glybette for the web</span>
-            <h3>Zero install. Zero waiting.</h3>
-            <p>
-              Open a tab and you are already inside the editor. No sign-up wall,
-              no loading ceremony — the fastest possible distance between an idea
-              and a canvas.
-            </p>
-            <div className="lp-eco-vis">
-              <div className="lp-browser" aria-hidden="true">
-                <div className="lp-browser-bar"><i /><i /><i /></div>
-                <div className="lp-browser-body" />
+        <div className="lp-device-stage">
+          <div className="lp-laptop" aria-hidden="true">
+            <div className="lp-laptop-screen">
+              <div className="lp-browser-tabs">
+                <span className="lp-tab is-active">
+                  <i />
+                  Glybette · untitled board
+                </span>
+                <span className="lp-tab">Release notes</span>
+                <span className="lp-tab-new">+</span>
+              </div>
+              <div className="lp-browser-bar">
+                <span className="lp-bar-nav">
+                  <svg viewBox="0 0 12 12" width="12" height="12">
+                    <path
+                      d="M7.5 2 4 6l3.5 4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <svg
+                    viewBox="0 0 12 12"
+                    width="12"
+                    height="12"
+                    className="is-dim"
+                  >
+                    <path
+                      d="M4.5 2 8 6l-3.5 4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <svg viewBox="0 0 12 12" width="12" height="12">
+                    <path
+                      d="M9.8 4.2A4.2 4.2 0 1 0 10.5 7M10.4 1.8v2.6H7.8"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+                <span className="lp-url">
+                  <svg viewBox="0 0 10 12" width="9" height="11">
+                    <rect
+                      x="1"
+                      y="5"
+                      width="8"
+                      height="6"
+                      rx="1.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                    />
+                    <path
+                      d="M3 5V3.5a2 2 0 0 1 4 0V5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                    />
+                  </svg>
+                  glybette.app/editor
+                </span>
+                <span className="lp-bar-dots">
+                  <i />
+                  <i />
+                </span>
+              </div>
+              <div className="lp-browser-view">
+                <div className="lp-scene-rail">
+                  <i className="is-active" />
+                  <i />
+                  <i />
+                  <i />
+                </div>
+                <div className="lp-scene-canvas">
+                  <span className="lp-scene-board" />
+                  <span className="lp-scene-note" />
+                  <span className="lp-scene-palette" />
+                  <span className="lp-scene-select" />
+                  <span className="lp-scene-ping" />
+                  <svg
+                    className="lp-scene-cursor"
+                    viewBox="0 0 14 14"
+                    width="13"
+                    height="13"
+                  >
+                    <path
+                      d="M2 1.5 11 7.5l-4 .8-2 4z"
+                      fill="#171821"
+                      stroke="#f8f7f2"
+                      strokeWidth="1.1"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+                <div className="lp-scene-side">
+                  <div className="lp-scene-fields">
+                    <span />
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                  <div className="lp-scene-swatches">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                  <div className="lp-scene-row" />
+                  <div className="lp-scene-row" />
+                </div>
               </div>
             </div>
-          </article>
-
-          <div className="lp-eco-side">
-            <article className="lp-eco-card lp-reveal lp-reveal-d1">
-              <span className="tag">Glybette desktop</span>
-              <h3>Native, on your terms.</h3>
-              <p>
-                A real application for Windows and Linux — your files on your
-                disk, fully functional without a connection.
-              </p>
-              <div className="lp-eco-vis">
-                <div className="lp-os" aria-label="Available platforms">
-                  <span>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#d7ff3f" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zM11.6 4.2 21 3v8.5h-9.4zM3 12.4h7.5v7.1L3 18.4zM11.6 12.4H21V21l-9.4-1.3z"/></svg>
-                    Windows
-                  </span>
-                  <span>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#d7ff3f" aria-hidden="true"><path d="M12 2c-2.5 0-4.2 2.2-4.2 4.8 0 .8.1 1.5.3 2.2-1.2.7-2.1 2-2.1 3.7 0 .6.1 1.1.3 1.6-.7.5-1.3 1.2-1.3 2.2 0 1.5 1.2 2.5 2.7 2.5.4 0 .8-.1 1.1-.2.7 1 1.9 1.7 3.2 1.7s2.5-.7 3.2-1.7c.3.1.7.2 1.1.2 1.5 0 2.7-1 2.7-2.5 0-1-.6-1.7-1.3-2.2.2-.5.3-1 .3-1.6 0-1.7-.9-3-2.1-3.7.2-.7.3-1.4.3-2.2C16.2 4.2 14.5 2 12 2z"/></svg>
-                    Linux
-                  </span>
-                </div>
-              </div>
-            </article>
-
-            <article className="lp-eco-card lp-reveal lp-reveal-d2">
-              <span className="tag">Always current</span>
-              <h3>Updates that find you.</h3>
-              <p>
-                The desktop app updates itself in the background when you are
-                online — and never nags when you are not.
-              </p>
-              <div className="lp-eco-vis">
-                <div className="lp-upd" aria-hidden="true">
-                  <div className="bar"><i /></div>
-                  <small>Downloading the good stuff…</small>
-                </div>
-              </div>
-            </article>
+            <div className="lp-laptop-base">
+              <span className="lp-laptop-notch" />
+            </div>
           </div>
+
+          <div className="lp-dev-frame lp-desk" aria-hidden="true">
+            <div className="lp-dev-bar lp-dev-bar-app">
+              <span className="lp-dev-title">Glybette · untitled.gly</span>
+              <span className="lp-dev-ctl">
+                <i>–</i>
+                <i>□</i>
+                <i>×</i>
+              </span>
+            </div>
+            <div className="lp-dev-scene">
+              <span className="lp-scene-board lp-scene-board-alt" />
+              <span className="lp-scene-note" />
+              <span className="lp-scene-select" />
+            </div>
+            <div className="lp-dev-status">local file · offline ok</div>
+          </div>
+
+          <span className="lp-surface-badge" aria-hidden="true">
+            one canvas engine
+          </span>
+        </div>
+
+        <div className="lp-surface-captions">
+          <p>
+            <strong>Browser</strong>
+            Open a tab and start. No install, no account wall.
+          </p>
+          <p>
+            <strong>Desktop</strong>
+            Your files, your machine. Work continues offline.
+          </p>
         </div>
       </div>
     </section>
