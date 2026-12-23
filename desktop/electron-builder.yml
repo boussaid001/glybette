@@ -1,0 +1,26 @@
+appId: com.glybette.desktop
+productName: Glybette
+copyright: Copyright © 2026 Boussaid Mohamed Amine
+
+directories:
+  output: release
+
+# dist/ is the compiled shell (main + preload).
+# renderer/ is the frontend production build — copy frontend/dist here before packaging.
+files:
+  - dist/**
+  - renderer/**
+  - package.json
+
+win:
+  target: nsis
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Graphics

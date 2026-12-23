@@ -1,0 +1,21 @@
+{
+  "name": "glybette-desktop",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Glybette desktop application for Windows and Linux — Electron shell over the frontend editor",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:linux": "npm run build && electron-builder --linux"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "44.13.0",
+    "electron-builder": "26.18.1",
+    "typescript": "~7.1.2"
+  }
+}

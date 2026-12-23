@@ -11,9 +11,12 @@ Glybette is a web platform built around an interactive canvas editor. This repos
 
 ```
 ├── frontend/   — React 19 + Vite + TypeScript canvas editor (modular monolith)
+├── desktop/    — Electron shell for Windows & Linux, reuses the frontend as its renderer
 ├── backend/    — backend services (upcoming)
 └── docs files  — LICENSE, CONTRIBUTING, CONTRIBUTORS, AGENTS.md
 ```
+
+Each module is a self-contained package with its own dependencies and commands — see the README inside each directory.
 
 ## Development
 

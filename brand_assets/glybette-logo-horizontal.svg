@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="300" viewBox="0 0 1160 300">
+<g transform="translate(0,0) scale(0.78)">
+
+<g fill="#171821">
+  <path d="M150 34
+           C86 34 34 86 34 150
+           C34 214 86 266 150 266
+           C187 266 219 249 239 222
+           L205 188
+           C192 205 173 216 150 216
+           C114 216 84 186 84 150
+           C84 114 114 84 150 84
+           C169 84 186 92 199 105
+           L234 70
+           C213 47 183 34 150 34 Z"/>
+  <path d="M144 126 H259 V176 H194 L222 205 L187 240 L123 176 Z"/>
+</g>
+<path d="M222 30 H286 V94 H222 Z" fill="#D7FF3F"/>
+
+</g>
+<text x="270" y="190" font-family="Arial, Helvetica, sans-serif" font-size="112" font-weight="700"
+      letter-spacing="-5" fill="#171821">Glybette</text>
+</svg>
