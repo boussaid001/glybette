@@ -1,32 +1,50 @@
-# React + TypeScript + Vite
+# Glybette
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-Currently, two official plugins are available:
+Glybette is a web platform built around an interactive canvas editor. This repository is a modular monolith monorepo.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Website:** [glybette.com](https://glybette.com/)
+- **Contact:** [contact@glybette.com](mailto:contact@glybette.com)
 
-## React Compiler
+## Repository Structure
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```
+├── frontend/   — React 19 + Vite + TypeScript canvas editor (modular monolith)
+├── backend/    — backend services (upcoming)
+└── docs files  — LICENSE, CONTRIBUTING, CONTRIBUTORS, AGENTS.md
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Development
+
+```bash
+cd frontend
+npm install
+npm run dev        # dev server
+npm test           # unit tests
+npm run lint       # oxlint + architecture boundary enforcement
+npm run typecheck  # strict type checking
+npm run build      # production build
+```
+
+Engineering standards for this project are defined in [AGENTS.md](AGENTS.md) and apply to every contribution.
+
+## Copyright & Licensing
+
+Copyright © 2026 **Boussaid Mohamed Amine** — the original author of his original contributions to this project.
+
+- **Personal Website:** [boussaidmohamedamine.com](https://boussaidmohamedamine.com/)
+- **Personal Contact:** [contact@boussaidmohamedamine.com](mailto:contact@boussaidmohamedamine.com)
+- **GitHub:** [github.com/boussaid001](https://github.com/boussaid001)
+
+The original materials in this repository whose rights are controlled by the copyright holder are licensed under the **[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/)**. See [LICENSE](LICENSE) for the complete legal text.
+
+Under this license you must respect three core requirements:
+
+1. **Attribution (BY)** — You must give appropriate credit to the original author, provide a link to the license, and indicate if changes were made.
+2. **NonCommercial (NC)** — You may not use the material for commercial purposes.
+3. **ShareAlike (SA)** — If you remix, transform, or build upon the material, you must distribute your contributions under the same license.
+
+**Commercial use requires prior written permission** from the applicable copyright holder. For commercial licensing inquiries, contact **[contact@glybette.com](mailto:contact@glybette.com)**.
+
+This license does not apply to third-party dependencies, libraries, or external contributions, which remain the property of their respective owners and are distributed under their own licenses. Glybette as a company does not claim ownership of contributions made by external contributors.
