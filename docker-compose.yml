@@ -1,0 +1,17 @@
+name: glybette
+
+services:
+  frontend:
+    build: ./frontend
+    image: glybette-frontend:latest
+    container_name: glybette-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    networks:
+      - glybette-net
+
+networks:
+  glybette-net:
+    name: glybette-net
+    driver: bridge
