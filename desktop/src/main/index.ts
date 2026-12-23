@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { BrowserWindow, app, shell } from 'electron'
+import { initAutoUpdater } from './updater'
 
 /**
  * Desktop shell main process. The renderer is the frontend editor itself:
@@ -44,7 +45,8 @@ function createMainWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
-  createMainWindow()
+  const window = createMainWindow()
+  initAutoUpdater(() => window)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow()

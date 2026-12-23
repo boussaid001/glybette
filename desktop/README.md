@@ -58,6 +58,28 @@ Note: Windows installers are most reliably built on Windows (or CI with Wine); L
    ```
    As a temporary dev-only workaround you can launch with `--no-sandbox` — never ship or package that flag; packaged installers handle permissions correctly on end-user machines.
 
+## Offline & auto-update architecture
+
+**Offline-first by construction.** In production the shell loads the editor strictly from packaged local files (`file://` inside `app.asar`) — no server, no CDN, no external fonts. The frontend bundle is fully self-contained (verified: every external URL in the bundle is an inert error-message string, not a resource load). When backend features arrive, they must follow the same rule: local-first, network optional.
+
+**Auto-update** uses `electron-updater` against the GitHub Releases feed (`publish` in `electron-builder.yml`):
+
+- Update checks run **only in packaged builds**, download silently in the background, and interrupt the user exactly once — when the update is ready to install.
+- Every failure mode (offline, no releases yet, unreachable feed) is swallowed into logs. The updater can never crash the app or show an error dialog. Verified live: `net::ERR_INTERNET_DISCONNECTED` inside a network-isolated sandbox → logged, app unaffected.
+- **Linux: only the AppImage self-updates.** `.deb` cannot self-update (apt-owned). Windows NSIS self-updates cleanly. AppImage is therefore the primary Linux artifact.
+- Publishing a release: `npm run dist:linux` / `dist:win`, then upload artifacts **with their `latest*.yml` files** to a GitHub Release — those yml files are the update feed.
+
+**End-user note for modern Ubuntu/Fedora:** AppImages need `libfuse2` (`sudo apt install libfuse2t64` on Ubuntu 24+). This machine lacks it — run extracted or install the lib.
+
+### Verification evidence (2026-12-23)
+
+| Test | Method | Result |
+|---|---|---|
+| Packaged app loads editor | devtools target inspection | `title="Glybette"` at `file://…/app.asar/renderer/index.html` |
+| Bundle self-containment | static scan of dist assets | only inert strings (react.dev error links, SVG namespace, lib docs) — zero resource loads |
+| Online update check | real GitHub feed | `checking for update…` → `No published versions on GitHub` → silent, 0 fatals |
+| Offline run | `bwrap --unshare-net` (kernel-level network isolation) | app alive, devtools up, `ERR_INTERNET_DISCONNECTED` swallowed silently, 0 fatal errors |
+
 ## Security baseline (already enforced in the shell)
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` — the editor never gets Node access

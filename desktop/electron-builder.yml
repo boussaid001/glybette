@@ -24,3 +24,11 @@ linux:
     - AppImage
     - deb
   category: Graphics
+
+# Auto-update feed: GitHub Releases. electron-builder emits latest.yml /
+# latest-linux.yml next to the artifacts at publish time; electron-updater
+# reads them to decide whether a newer version exists.
+publish:
+  provider: github
+  owner: boussaid001
+  repo: glybette
