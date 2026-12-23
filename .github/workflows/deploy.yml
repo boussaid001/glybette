@@ -38,11 +38,21 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           password: ${{ secrets.PASSWORD }}
-          port: ${{ secrets.PORT }}
+          port: ${{ secrets.PORT || '22' }}
           script: |
             set -e
-            cd ~/glybette
+            REPO_DIR="$HOME/glybette"
+
+            if [ ! -d "$REPO_DIR/.git" ]; then
+              git clone "https://github.com/${{ github.repository }}.git" "$REPO_DIR"
+            fi
+
+            cd "$REPO_DIR"
             git fetch origin main
-            git pull --ff-only origin main
-            docker compose up -d --build frontend
-            docker image prune -f
+            git checkout main
+            git reset --hard origin/main
+
+            sudo docker compose up -d --build frontend
+            sudo docker image prune -f
+            sudo docker compose ps frontend
+            curl -fsS --retry 10 --retry-delay 2 http://127.0.0.1:8088/ >/dev/null
