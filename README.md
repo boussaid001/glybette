@@ -2,52 +2,44 @@
 
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-Glybette is a web platform built around an interactive canvas editor. This repository is a modular monolith monorepo.
+Interactive canvas editor, shipping to web and desktop (Windows, Linux) from a single TypeScript codebase.
 
-- **Website:** [glybette.com](https://glybette.com/)
-- **Contact:** [contact@glybette.com](mailto:contact@glybette.com)
+## Layout
 
-## Repository Structure
+| Path | Contents |
+|---|---|
+| `frontend/` | The editor itself — React 19, Vite, strict TypeScript, modular monolith |
+| `desktop/` | Electron shell; uses the frontend as its renderer. Offline-first, self-updating via GitHub Releases |
+| `backend/` | Reserved for backend services |
+| `brand_assets/` | Logo, icon, and palette source files |
 
-```
-├── frontend/   — React 19 + Vite + TypeScript canvas editor (modular monolith)
-├── desktop/    — Electron shell for Windows & Linux, reuses the frontend as its renderer
-├── backend/    — backend services (upcoming)
-└── docs files  — LICENSE, CONTRIBUTING, CONTRIBUTORS, AGENTS.md
-```
+Modules are self-contained packages. Commands and architecture notes live in each module's own README — read those first. Engineering standards are in [AGENTS.md](AGENTS.md) and are enforced mechanically in lint, not by convention alone.
 
-Each module is a self-contained package with its own dependencies and commands — see the README inside each directory.
+## Requirements
 
-## Development
+- Node.js 22 or later
+- Linux desktop development has two environment-specific steps, documented in `desktop/README.md` (Electron sandbox permissions and one environment variable)
+
+## Run the editor
 
 ```bash
 cd frontend
 npm install
-npm run dev        # dev server
-npm test           # unit tests
-npm run lint       # oxlint + architecture boundary enforcement
-npm run typecheck  # strict type checking
-npm run build      # production build
+npm run dev
 ```
 
-Engineering standards for this project are defined in [AGENTS.md](AGENTS.md) and apply to every contribution.
+Serves at `http://localhost:5173`. Verification before committing anything: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
 
-## Copyright & Licensing
+## Contributing
 
-Copyright © 2026 **Boussaid Mohamed Amine** — the original author of his original contributions to this project.
+See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: follow AGENTS.md, use conventional commits, verify before submitting, keep pull requests small.
 
-- **Personal Website:** [boussaidmohamedamine.com](https://boussaidmohamedamine.com/)
-- **Personal Contact:** [contact@boussaidmohamedamine.com](mailto:contact@boussaidmohamedamine.com)
-- **GitHub:** [github.com/boussaid001](https://github.com/boussaid001)
+## License
 
-The original materials in this repository whose rights are controlled by the copyright holder are licensed under the **[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/)**. See [LICENSE](LICENSE) for the complete legal text.
+Copyright © 2026 [Boussaid Mohamed Amine](https://boussaidmohamedamine.com/) ([github.com/boussaid001](https://github.com/boussaid001), [contact@boussaidmohamedamine.com](mailto:contact@boussaidmohamedamine.com)), original author of his original contributions.
 
-Under this license you must respect three core requirements:
+Original materials in this repository are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); the complete legal text is in [LICENSE](LICENSE). The license requires attribution to the author, prohibits commercial use, and requires derivatives to be distributed under the same terms. Commercial use requires prior written permission from the applicable copyright holder — inquiries to [contact@glybette.com](mailto:contact@glybette.com).
 
-1. **Attribution (BY)** — You must give appropriate credit to the original author, provide a link to the license, and indicate if changes were made.
-2. **NonCommercial (NC)** — You may not use the material for commercial purposes.
-3. **ShareAlike (SA)** — If you remix, transform, or build upon the material, you must distribute your contributions under the same license.
+Contributors retain copyright in their own contributions (see [CONTRIBUTORS.md](CONTRIBUTORS.md)). Third-party dependencies remain the property of their respective owners under their own licenses.
 
-**Commercial use requires prior written permission** from the applicable copyright holder. For commercial licensing inquiries, contact **[contact@glybette.com](mailto:contact@glybette.com)**.
-
-This license does not apply to third-party dependencies, libraries, or external contributions, which remain the property of their respective owners and are distributed under their own licenses. Glybette as a company does not claim ownership of contributions made by external contributors.
+Project contact: [glybette.com](https://glybette.com/) — [contact@glybette.com](mailto:contact@glybette.com)
