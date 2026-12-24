@@ -9,6 +9,7 @@
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
 
   min-height: 100vh;
+  overflow-x: clip;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   background: var(--canvas);
@@ -529,11 +530,13 @@
 }
 .lp-auth-otp {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin: 24px 0;
 }
 .lp-auth-otp input {
+  width: 100%;
+  min-width: 0;
   height: 54px;
   border: 1px solid var(--line);
   border-radius: 12px;
