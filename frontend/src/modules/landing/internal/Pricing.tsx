@@ -42,8 +42,8 @@ export function Pricing() {
                 <li key={feature}>{feature}</li>
               ))}
             </ul>
-            <Link className="lp-btn lp-btn-secondary lp-price-cta" to="/editor">
-              Open the editor
+            <Link className="lp-btn lp-btn-secondary lp-price-cta" to="/signin">
+              Sign in
             </Link>
             <span className="lp-price-hint">No credit card required</span>
           </article>
@@ -64,7 +64,7 @@ export function Pricing() {
                 <li key={feature}>{feature}</li>
               ))}
             </ul>
-            <Link className="lp-btn lp-btn-lime lp-price-cta" to="/editor">
+            <Link className="lp-btn lp-btn-lime lp-price-cta" to="/signin">
               Start free
             </Link>
             <span className="lp-price-hint">

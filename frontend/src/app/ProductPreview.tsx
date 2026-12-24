@@ -10,16 +10,18 @@ type WorldObject = {
   width: number;
   height: number;
   content?: string;
+  image?: string;
 };
 
 const objects: WorldObject[] = [
   {
     id: "poster",
     className: "lp-obj-board",
-    x: -360,
-    y: -190,
+    x: -370,
+    y: -206,
     width: 360,
-    height: 235,
+    height: 252,
+    image: "/brand/glybette-logo-horizontal.png",
     content: "Launch poster",
   },
   {
@@ -30,6 +32,15 @@ const objects: WorldObject[] = [
     width: 188,
     height: 128,
     content: "Brand palette",
+  },
+  {
+    id: "icon",
+    className: "lp-obj-icon",
+    x: 282,
+    y: -62,
+    width: 92,
+    height: 92,
+    image: "/brand/glybette-symbol.png",
   },
   {
     id: "note",
@@ -81,14 +92,14 @@ const tools = [
 const layers = [
   { name: "Launch poster", type: "Frame", active: true, color: "#d7ff3f" },
   { name: "Hero lockup", type: "Group", active: false, color: "#6ec5ff" },
-  { name: "Palette notes", type: "Text", active: false, color: "#ffb36b" },
-  { name: "Texture board", type: "Image", active: false, color: "#b49bff" },
+  { name: "App icon", type: "Image", active: false, color: "#ffb36b" },
+  { name: "Palette notes", type: "Text", active: false, color: "#b49bff" },
 ];
 
 function SceneObjects({ camera }: { camera: Camera }) {
   return (
     <div className="lp-preview-world" aria-hidden="true">
-      {objects.map((object) => {
+      {objects.map((object, index) => {
         const position = worldToScreen(camera, { x: object.x, y: object.y });
         return (
           <div
@@ -98,9 +109,28 @@ function SceneObjects({ camera }: { camera: Camera }) {
               width: object.width,
               height: object.height,
               transform: `translate3d(${position.x}px, ${position.y}px, 0) scale(${camera.zoom})`,
+              ["--i" as string]: index,
             }}
           >
+            {object.image ? <img src={object.image} alt="" /> : null}
             {object.content ? <span>{object.content}</span> : null}
+            {object.className === "lp-obj-selection" ? (
+              <svg
+                className="lp-ants"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+              >
+                <rect
+                  x="1"
+                  y="1"
+                  width="98"
+                  height="98"
+                  rx="4"
+                  fill="none"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            ) : null}
           </div>
         );
       })}
@@ -124,8 +154,15 @@ export default function ProductPreview() {
           <i />
           <i />
         </div>
+        <img
+          className="lp-doc-mark"
+          src="/brand/glybette-symbol.png"
+          alt=""
+          width={20}
+          height={20}
+        />
         <div className="lp-doc-title">
-          <strong>Untitled board</strong>
+          <strong>glybette-launch.gly</strong>
           <span>Local file · Saved now</span>
         </div>
         <div className="lp-doc-actions">
@@ -186,6 +223,22 @@ export default function ProductPreview() {
             <span>{zoom}%</span>
             <small>Drag to pan · Scroll to zoom</small>
           </div>
+          <span className="lp-app-ping" aria-hidden="true" />
+          <svg
+            className="lp-app-cursor"
+            viewBox="0 0 14 14"
+            width="14"
+            height="14"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 1.5 11 7.5l-4 .8-2 4z"
+              fill="#171821"
+              stroke="#f8f7f2"
+              strokeWidth="1.1"
+              strokeLinejoin="round"
+            />
+          </svg>
         </div>
 
         <aside className="lp-app-panel lp-app-inspector" aria-hidden="true">

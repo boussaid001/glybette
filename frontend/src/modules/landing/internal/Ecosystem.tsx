@@ -76,7 +76,7 @@ export function Ecosystem() {
                       strokeWidth="1.2"
                     />
                   </svg>
-                  glybette.app/editor
+                  glybette.com
                 </span>
                 <span className="lp-bar-dots">
                   <i />
