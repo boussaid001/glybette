@@ -41,7 +41,8 @@ func main() {
 		Handler:           transporthttp.NewRouter(cfg, auth, issuer),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      15 * time.Second,
+		// Must outlive the slowest handler — SMTP send deadlines total ~35s.
+		WriteTimeout:      45 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

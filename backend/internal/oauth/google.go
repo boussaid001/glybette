@@ -43,7 +43,7 @@ func (g *google) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	res, err := http.DefaultClient.Do(req)
+	res, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (g *google) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 	}
 	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
 
-	res, err = http.DefaultClient.Do(req)
+	res, err = httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

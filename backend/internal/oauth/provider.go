@@ -7,8 +7,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net/http"
 	"net/url"
+	"time"
 )
+
+// httpClient bounds every outbound provider call — DefaultClient has no
+// timeout, so a hung provider would otherwise hold a goroutine forever.
+var httpClient = &http.Client{Timeout: 10 * time.Second}
 
 // Profile is the normalized identity returned by any provider.
 type Profile struct {
