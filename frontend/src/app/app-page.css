@@ -1,0 +1,115 @@
+/* Post-auth workspace shell — deliberately empty. */
+.ap-root {
+  --ink: #171821;
+  --lime: #d7ff3f;
+  --paper: #fffdf8;
+  --mono: "JetBrains Mono", "Space Grotesk", monospace;
+
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ap-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 22px;
+  border-bottom: 1px solid rgba(248, 247, 242, 0.1);
+}
+
+.ap-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.ap-brand img {
+  border-radius: 5px;
+}
+
+.ap-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: rgba(248, 247, 242, 0.72);
+}
+
+.ap-role {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ap-signout {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 247, 242, 0.22);
+  background: transparent;
+  color: var(--paper);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.ap-signout:hover {
+  border-color: rgba(248, 247, 242, 0.5);
+  background: rgba(248, 247, 242, 0.06);
+}
+
+.ap-signout:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.ap-canvas {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background-image: radial-gradient(
+    rgba(248, 247, 242, 0.14) 1px,
+    transparent 1px
+  );
+  background-size: 26px 26px;
+}
+
+.ap-empty {
+  text-align: center;
+  max-width: 420px;
+  padding: 0 24px;
+}
+
+.ap-empty-kicker {
+  font-family: var(--mono, "JetBrains Mono", monospace);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--lime);
+  margin: 0 0 14px;
+}
+
+.ap-empty-title {
+  font-size: clamp(30px, 4.4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+}
+
+.ap-empty-sub {
+  font-size: 15px;
+  color: rgba(248, 247, 242, 0.6);
+  margin: 0;
+}

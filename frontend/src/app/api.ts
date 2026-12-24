@@ -38,6 +38,15 @@ export function oauthURL(provider: "google" | "github") {
   return `${API}/auth/oauth/${provider}`;
 }
 
+export async function me(token: string): Promise<SessionUser> {
+  const res = await fetch(`${API}/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("session invalid");
+  const data = (await res.json()) as { user: SessionUser };
+  return data.user;
+}
+
 export function saveSession(session: Session) {
   localStorage.setItem(TOKEN_KEY, session.token);
   localStorage.setItem("glybette_user", JSON.stringify(session.user));

@@ -39,7 +39,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
       provider: fragment.get("provider") ?? "oauth",
     } });
     window.location.hash = "";
-    navigate("/", { replace: true });
+    navigate("/app", { replace: true });
   }, [navigate]);
 
   useEffect(() => {
@@ -82,7 +82,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
     try {
       const session = await verifyCode(email, digits.join(""));
       saveSession(session);
-      navigate("/", { replace: true });
+      navigate("/app", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed");
       setBusy(false);

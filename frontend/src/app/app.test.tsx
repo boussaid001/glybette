@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LandingPage } from "@modules/landing";
 import AuthPage from "./AuthPage";
+import AppPage from "./AppPage";
 import NotFound from "./NotFound";
 import StaticPage from "./StaticPage";
 
@@ -21,6 +22,14 @@ beforeEach(() => {
           JSON.stringify({
             token: "tok",
             user: { id: "1", email: "a@b.co", name: "", role: "user", provider: "email" },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/me")) {
+        return new Response(
+          JSON.stringify({
+            user: { id: "1", email: "g@b.co", name: "G", role: "user", provider: "google" },
           }),
           { status: 200 },
         );
@@ -142,5 +151,31 @@ describe("NotFound", () => {
     expect(
       screen.getByRole("link", { name: "Pan back to the canvas" }),
     ).toHaveAttribute("href", "/");
+  });
+});
+
+describe("AppPage", () => {
+  it("shows the empty workspace when a session exists", () => {
+    localStorage.setItem("glybette_token", "tok");
+    localStorage.setItem(
+      "glybette_user",
+      JSON.stringify({ id: "1", email: "a@b.co", name: "", role: "admin", provider: "email" }),
+    );
+    withRouter(<AppPage />);
+    expect(screen.getByText("A blank canvas.")).toBeTruthy();
+    expect(screen.getByText("admin")).toBeTruthy();
+    expect(screen.getByText("a@b.co")).toBeTruthy();
+    localStorage.clear();
+  });
+
+  it("captures an oauth fragment and hydrates the session", async () => {
+    window.location.hash = "#token=oauth-tok&role=user";
+    withRouter(<AppPage />);
+    await waitFor(() =>
+      expect(localStorage.getItem("glybette_token")).toBe("oauth-tok"),
+    );
+    expect(screen.getByText("g@b.co")).toBeTruthy();
+    window.location.hash = "";
+    localStorage.clear();
   });
 });

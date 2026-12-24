@@ -125,9 +125,14 @@ func (h *AuthHandler) OAuthCallback(c *gin.Context) {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "sign-in failed"})
 		return
 	}
-	// Hand the session to the SPA through the URL fragment.
+	// Hand the session to the SPA through the URL fragment. Host-relative so
+	// the same code serves localhost (vite proxy) and production.
+	scheme := "http"
+	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
 	c.Redirect(http.StatusFound,
-		"https://glybette.com/signin#token="+tok+"&role="+string(user.Role))
+		scheme+"://"+c.Request.Host+"/app#token="+tok+"&role="+string(user.Role))
 }
 
 func callbackURI(c *gin.Context, provider string) string {
