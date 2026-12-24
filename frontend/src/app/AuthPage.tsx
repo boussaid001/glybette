@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { login, oauthURL, requestCode, verifyCode } from "./api";
+import { ApiError, login, oauthURL, requestCode, verifyCode } from "./api";
 import "./auth.css";
 
 type AuthPageProps = {
@@ -9,6 +9,13 @@ type AuthPageProps = {
 };
 
 const CODE_LENGTH = 6;
+const RESEND_COOLDOWN = 60;
+
+function fmtClock(total: number) {
+  const m = Math.floor(total / 60);
+  const sec = String(total % 60).padStart(2, "0");
+  return `${m}:${sec}`;
+}
 
 export default function AuthPage({ mode }: AuthPageProps) {
   const signup = mode === "signup";
@@ -20,6 +27,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [resendIn, setResendIn] = useState(0);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -31,6 +39,13 @@ export default function AuthPage({ mode }: AuthPageProps) {
   useEffect(() => {
     if (step === "code") inputs.current[0]?.focus();
   }, [step]);
+
+  // Live resend cooldown — ticks down one second at a time.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn(resendIn - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
 
   const sendCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,9 +59,18 @@ export default function AuthPage({ mode }: AuthPageProps) {
       }
       await requestCode(email);
       setDigits(Array(CODE_LENGTH).fill(""));
+      setResendIn(RESEND_COOLDOWN);
       setStep("code");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send the code");
+      // A cooldown means a code already exists — continue to the code step.
+      // A bare 429 from the IP limiter gets the same countdown treatment.
+      if (err instanceof ApiError && err.status === 429) {
+        setDigits(Array(CODE_LENGTH).fill(""));
+        setResendIn(err.retryAfter ?? RESEND_COOLDOWN);
+        setStep("code");
+      } else {
+        setError(err instanceof Error ? err.message : "Could not send the code");
+      }
     } finally {
       setBusy(false);
     }
@@ -58,9 +82,14 @@ export default function AuthPage({ mode }: AuthPageProps) {
     try {
       await requestCode(email);
       setDigits(Array(CODE_LENGTH).fill(""));
+      setResendIn(RESEND_COOLDOWN);
       inputs.current[0]?.focus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not resend");
+      if (err instanceof ApiError && err.status === 429) {
+        setResendIn(err.retryAfter ?? RESEND_COOLDOWN);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not resend");
+      }
     } finally {
       setBusy(false);
     }
@@ -364,6 +393,12 @@ export default function AuthPage({ mode }: AuthPageProps) {
                   {signup ? "Sign in" : "Create one"}
                 </Link>
               </p>
+
+              <p className="lp-auth-legal">
+                By continuing, you agree to Glybette's{" "}
+                <Link to="/terms">Terms of Use</Link>. Read our{" "}
+                <Link to="/privacy">Privacy Policy</Link>.
+              </p>
             </>
           ) : (
             <form onSubmit={onVerify}>
@@ -398,10 +433,10 @@ export default function AuthPage({ mode }: AuthPageProps) {
                 <button
                   className="lp-auth-resend"
                   type="button"
-                  disabled={busy}
+                  disabled={busy || resendIn > 0}
                   onClick={resend}
                 >
-                  Resend
+                  {resendIn > 0 ? `Resend in ${fmtClock(resendIn)}` : "Resend"}
                 </button>{" "}
                 · check spam too
               </p>

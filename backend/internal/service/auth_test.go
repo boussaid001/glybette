@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,17 +135,17 @@ func testService() (*AuthService, *fakeMailer) {
 	return svc, m
 }
 
-var codeRe = regexp.MustCompile(`>(\d)</td><td`)
+var codeRe = regexp.MustCompile(`letter-spacing:8px;color:#d7ff3f[^>]*>([\d ]+)</div>`)
 
 func extractCode(t *testing.T, html string) string {
 	t.Helper()
-	m := codeRe.FindAllStringSubmatch(html, -1)
-	if len(m) != 6 {
-		t.Fatalf("expected 6 digits in email, got %d", len(m))
+	m := codeRe.FindStringSubmatch(html)
+	if m == nil {
+		t.Fatal("no code block found in email")
 	}
-	code := ""
-	for _, d := range m {
-		code += d[1]
+	code := strings.ReplaceAll(m[1], " ", "")
+	if len(code) != 6 {
+		t.Fatalf("expected 6 digits, got %q", code)
 	}
 	return code
 }

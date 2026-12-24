@@ -20,6 +20,7 @@ type User struct {
 	Provider     string // "email", "password", "google", "github"
 	ProviderID   string // stable external subject when OAuth
 	PasswordHash string // bcrypt — empty for passwordless identities
+	AvatarURL    string // provider profile picture — empty otherwise
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }

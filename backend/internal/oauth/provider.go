@@ -21,6 +21,7 @@ type Profile struct {
 	ProviderID string
 	Email      string
 	Name       string
+	AvatarURL  string
 }
 
 // Provider is the strategy each OAuth vendor implements.

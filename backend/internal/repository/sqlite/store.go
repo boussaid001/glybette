@@ -77,10 +77,16 @@ CREATE INDEX IF NOT EXISTS idx_refresh_user ON refresh_tokens(user_id);
 	if err != nil {
 		return err
 	}
-	// Users table predates password auth — add the column if missing.
-	_, err = db.Exec(`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''`)
-	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
-		return err
+	// Columns added after the first schema — tolerate "duplicate column" so
+	// the migrations are idempotent.
+	for _, col := range []string{
+		`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''`,
+	} {
+		if _, err = db.Exec(col); err != nil &&
+			!strings.Contains(err.Error(), "duplicate column") {
+			return err
+		}
 	}
 	return nil
 }
@@ -93,7 +99,7 @@ func scanUser(row *sql.Row) (*domain.User, error) {
 	var u domain.User
 	var created, updated string
 	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.Provider,
-		&u.ProviderID, &u.PasswordHash, &created, &updated)
+		&u.ProviderID, &u.PasswordHash, &u.AvatarURL, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -107,13 +113,13 @@ func scanUser(row *sql.Row) (*domain.User, error) {
 
 func (s *Store) ByEmail(ctx context.Context, email string) (*domain.User, error) {
 	return scanUser(s.db.QueryRowContext(ctx,
-		`SELECT id,email,name,role,provider,provider_id,password_hash,created_at,updated_at
+		`SELECT id,email,name,role,provider,provider_id,password_hash,avatar_url,created_at,updated_at
 		 FROM users WHERE email = ?`, email))
 }
 
 func (s *Store) ByID(ctx context.Context, id string) (*domain.User, error) {
 	return scanUser(s.db.QueryRowContext(ctx,
-		`SELECT id,email,name,role,provider,provider_id,password_hash,created_at,updated_at
+		`SELECT id,email,name,role,provider,provider_id,password_hash,avatar_url,created_at,updated_at
 		 FROM users WHERE id = ?`, id))
 }
 
@@ -121,17 +127,18 @@ func (s *Store) ByID(ctx context.Context, id string) (*domain.User, error) {
 func (s *Store) Upsert(ctx context.Context, u *domain.User) (*domain.User, error) {
 	now := time.Now().UTC().Format(rfc)
 	_, err := s.db.ExecContext(ctx, `
-INSERT INTO users (id,email,name,role,provider,provider_id,password_hash,created_at,updated_at)
-VALUES (?,?,?,?,?,?,?,?,?)
+INSERT INTO users (id,email,name,role,provider,provider_id,password_hash,avatar_url,created_at,updated_at)
+VALUES (?,?,?,?,?,?,?,?,?,?)
 ON CONFLICT(email) DO UPDATE SET
   name = CASE WHEN excluded.name != '' THEN excluded.name ELSE users.name END,
   role = excluded.role,
   provider = excluded.provider,
   provider_id = CASE WHEN excluded.provider_id != '' THEN excluded.provider_id ELSE users.provider_id END,
   password_hash = CASE WHEN excluded.password_hash != '' THEN excluded.password_hash ELSE users.password_hash END,
+  avatar_url = CASE WHEN excluded.avatar_url != '' THEN excluded.avatar_url ELSE users.avatar_url END,
   updated_at = excluded.updated_at`,
 		u.ID, u.Email, u.Name, string(u.Role), u.Provider, u.ProviderID,
-		u.PasswordHash, now, now)
+		u.PasswordHash, u.AvatarURL, now, now)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +147,7 @@ ON CONFLICT(email) DO UPDATE SET
 
 func (s *Store) List(ctx context.Context, limit, offset int) ([]domain.User, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id,email,name,role,provider,provider_id,password_hash,created_at,updated_at
+		`SELECT id,email,name,role,provider,provider_id,password_hash,avatar_url,created_at,updated_at
 		 FROM users ORDER BY created_at DESC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
@@ -152,7 +159,7 @@ func (s *Store) List(ctx context.Context, limit, offset int) ([]domain.User, err
 		var u domain.User
 		var created, updated string
 		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.Provider,
-			&u.ProviderID, &u.PasswordHash, &created, &updated); err != nil {
+			&u.ProviderID, &u.PasswordHash, &u.AvatarURL, &created, &updated); err != nil {
 			return nil, err
 		}
 		u.CreatedAt, _ = time.Parse(rfc, created)

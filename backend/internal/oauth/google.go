@@ -76,9 +76,10 @@ func (g *google) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 	}
 
 	var info struct {
-		Sub   string `json:"sub"`
-		Email string `json:"email"`
-		Name  string `json:"name"`
+		Sub     string `json:"sub"`
+		Email   string `json:"email"`
+		Name    string `json:"name"`
+		Picture string `json:"picture"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&info); err != nil {
 		return nil, err
@@ -86,5 +87,5 @@ func (g *google) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 	if info.Email == "" {
 		return nil, fmt.Errorf("google returned no email")
 	}
-	return &Profile{ProviderID: info.Sub, Email: info.Email, Name: info.Name}, nil
+	return &Profile{ProviderID: info.Sub, Email: info.Email, Name: info.Name, AvatarURL: info.Picture}, nil
 }

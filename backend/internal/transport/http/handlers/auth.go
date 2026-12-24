@@ -2,6 +2,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"net/mail"
 	"strconv"
@@ -70,15 +71,16 @@ func readRefresh(c *gin.Context) string {
 }
 
 type userDTO struct {
-	ID       string      `json:"id"`
-	Email    string      `json:"email"`
-	Name     string      `json:"name"`
-	Role     domain.Role `json:"role"`
-	Provider string      `json:"provider"`
+	ID        string      `json:"id"`
+	Email     string      `json:"email"`
+	Name      string      `json:"name"`
+	Role      domain.Role `json:"role"`
+	Provider  string      `json:"provider"`
+	AvatarURL string      `json:"avatarUrl"`
 }
 
 func toDTO(u *domain.User) userDTO {
-	return userDTO{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, Provider: u.Provider}
+	return userDTO{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, Provider: u.Provider, AvatarURL: u.AvatarURL}
 }
 
 func validEmail(raw string) bool {
@@ -102,8 +104,11 @@ func (h *AuthHandler) RequestCode(c *gin.Context) {
 	switch {
 	case err == nil:
 		c.JSON(http.StatusAccepted, gin.H{"sent": true})
-	case err == service.ErrRateLimited:
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error()})
+	case errors.Is(err, service.ErrRateLimited):
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"error":       err.Error(),
+			"retry_after": service.RetryAfter(err),
+		})
 	case err == service.ErrMailFailed:
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 	default:

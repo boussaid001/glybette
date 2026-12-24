@@ -36,6 +36,22 @@ var (
 	ErrSessionInvalid = errors.New("session expired, sign in again")
 )
 
+// rateLimitError carries the cooldown hint so transports can answer
+// "resend in Ns" instead of a bare error.
+type rateLimitError struct{ retryAfter int }
+
+func (e *rateLimitError) Error() string { return ErrRateLimited.Error() }
+func (e *rateLimitError) Unwrap() error { return ErrRateLimited }
+
+// RetryAfter extracts the remaining cooldown seconds from an error chain.
+func RetryAfter(err error) int {
+	var rl *rateLimitError
+	if errors.As(err, &rl) {
+		return rl.retryAfter
+	}
+	return 0
+}
+
 // Session is the token pair handed to the browser as HttpOnly cookies.
 type Session struct {
 	AccessToken  string
@@ -89,8 +105,8 @@ func (s *AuthService) RequestCode(ctx context.Context, email string) error {
 	email = strings.ToLower(strings.TrimSpace(email))
 
 	if existing, err := s.otps.LatestByEmail(ctx, email); err == nil {
-		if time.Since(existing.CreatedAt) < s.cfg.ResendEvery {
-			return ErrRateLimited
+		if wait := time.Until(existing.CreatedAt.Add(s.cfg.ResendEvery)); wait > 0 {
+			return &rateLimitError{retryAfter: int(wait.Seconds()) + 1}
 		}
 		s.otps.Delete(ctx, existing.ID)
 	}
@@ -112,8 +128,9 @@ func (s *AuthService) RequestCode(ctx context.Context, email string) error {
 		return err
 	}
 
-	if err := s.mailer.Send(ctx, email, "Your Glybette sign-in code",
-		mail.OTPEmail(code, s.cfg.AppURL)); err != nil {
+	subject := fmt.Sprintf("%s is your Glybette sign-in code", code)
+	if err := s.mailer.Send(ctx, email, subject,
+		mail.OTPEmail(code, email, s.cfg.AppURL)); err != nil {
 		s.otps.Delete(ctx, challenge.ID)
 		return ErrMailFailed
 	}
@@ -146,7 +163,7 @@ func (s *AuthService) VerifyCode(ctx context.Context, email, code string) (*Sess
 
 	s.otps.Delete(ctx, challenge.ID)
 
-	user, err := s.upsertFor(ctx, email, "", "email", "")
+	user, err := s.upsertFor(ctx, email, "", "email", "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +213,7 @@ func (s *AuthService) OAuthComplete(ctx context.Context, name, code, callbackURI
 		return nil, ErrIdentityFailed
 	}
 
-	user, err := s.upsertFor(ctx, profile.Email, profile.Name, name, profile.ProviderID)
+	user, err := s.upsertFor(ctx, profile.Email, profile.Name, name, profile.ProviderID, profile.AvatarURL)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +239,7 @@ func (s *AuthService) ListUsers(ctx context.Context, limit, offset int) ([]domai
 }
 
 // upsertFor creates or refreshes the user for any sign-in path.
-func (s *AuthService) upsertFor(ctx context.Context, email, name, provider, providerID string) (*domain.User, error) {
+func (s *AuthService) upsertFor(ctx context.Context, email, name, provider, providerID, avatarURL string) (*domain.User, error) {
 	email = strings.ToLower(email)
 	role := domain.RoleUser
 	if s.cfg.IsAdmin(email) {
@@ -235,6 +252,7 @@ func (s *AuthService) upsertFor(ctx context.Context, email, name, provider, prov
 		Role:       role,
 		Provider:   provider,
 		ProviderID: providerID,
+		AvatarURL:  avatarURL,
 	})
 }
 

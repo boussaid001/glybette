@@ -76,10 +76,11 @@ func (g *github) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 	}
 
 	var u struct {
-		ID    int64  `json:"id"`
-		Name  string `json:"name"`
-		Login string `json:"login"`
-		Email string `json:"email"`
+		ID        int64  `json:"id"`
+		Name      string `json:"name"`
+		Login     string `json:"login"`
+		Email     string `json:"email"`
+		AvatarURL string `json:"avatar_url"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&u); err != nil {
 		return nil, err
@@ -102,6 +103,7 @@ func (g *github) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 		ProviderID: fmt.Sprintf("%d", u.ID),
 		Email:      email,
 		Name:       name,
+		AvatarURL:  u.AvatarURL,
 	}, nil
 }
 

@@ -9,7 +9,19 @@ export type SessionUser = {
   name: string;
   role: "user" | "admin";
   provider: string;
+  avatarUrl?: string;
 };
+
+export class ApiError extends Error {
+  status: number;
+  retryAfter: number | undefined;
+
+  constructor(message: string, status: number, retryAfter?: number) {
+    super(message);
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
 
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(API + path, {
@@ -18,9 +30,16 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? "{}" : JSON.stringify(body),
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    retry_after?: number;
+  } & T;
   if (!res.ok) {
-    throw new Error(data.error ?? "Something went wrong, try again");
+    throw new ApiError(
+      data.error ?? "Something went wrong, try again",
+      res.status,
+      data.retry_after,
+    );
   }
   return data;
 }
