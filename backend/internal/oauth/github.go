@@ -17,11 +17,10 @@ type github struct {
 func (g *github) Name() string { return "github" }
 
 func (g *github) AuthorizeURL(state, redirectURI string) string {
-	// GitHub Apps reject OAuth scopes — permissions live on the app
-	// registration, not the authorize request.
 	return query("https://github.com/login/oauth/authorize", url.Values{
 		"client_id":    {g.clientID},
 		"redirect_uri": {redirectURI},
+		"scope":        {"read:user user:email"},
 		"state":        {state},
 	})
 }
