@@ -6,7 +6,7 @@
   --paper: #fffdf8;
   --muted: #5f616e;
   --line: rgba(23, 24, 33, 0.13);
-  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Space Grotesk", "Inter", system-ui, sans-serif;
 
   min-height: 100vh;
   overflow-x: clip;
@@ -729,4 +729,17 @@ a.lp-auth-sso-btn {
   .lp-auth-form {
     margin: 60px auto;
   }
+}
+
+.lp-auth-legal {
+  margin: 22px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.lp-auth-legal a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

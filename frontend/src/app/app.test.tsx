@@ -154,10 +154,17 @@ describe("NotFound", () => {
 });
 
 describe("DashboardPage", () => {
-  it("shows the empty workspace when the session resolves", async () => {
+  it("shows the dashboard when the session resolves", async () => {
     withRouter(<DashboardPage />);
-    await waitFor(() => expect(screen.getByText("A blank canvas.")).toBeTruthy());
-    expect(screen.getByText("g@b.co")).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: /What will you create/ }),
+      ).toBeTruthy(),
+    );
+    expect(screen.getByText("New design")).toBeTruthy();
+    // The profile lives in the avatar flyout.
+    fireEvent.click(screen.getByRole("button", { name: /Account — g@b.co/ }));
+    expect(await screen.findByText("Sign out")).toBeTruthy();
   });
 
   it("renders nothing while the session is being checked", () => {
@@ -166,6 +173,6 @@ describe("DashboardPage", () => {
       vi.fn(async () => new Response("{}", { status: 401 })),
     );
     withRouter(<DashboardPage />);
-    expect(screen.queryByText("A blank canvas.")).toBeNull();
+    expect(screen.queryByText(/What will you create/)).toBeNull();
   });
 });
