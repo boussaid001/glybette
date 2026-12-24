@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { oauthURL, requestCode, saveSession, verifyCode } from "./api";
 import "./auth.css";
 
 type AuthPageProps = {
@@ -11,9 +12,12 @@ const CODE_LENGTH = 6;
 
 export default function AuthPage({ mode }: AuthPageProps) {
   const signup = mode === "signup";
+  const navigate = useNavigate();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(""));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -22,18 +26,67 @@ export default function AuthPage({ mode }: AuthPageProps) {
       : "Sign in · Glybette";
   }, [signup]);
 
+  // OAuth callback lands here as /signin#token=...&role=...
+  useEffect(() => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const token = fragment.get("token");
+    if (!token) return;
+    saveSession({ token, user: {
+      id: "",
+      email: "",
+      name: "",
+      role: fragment.get("role") === "admin" ? "admin" : "user",
+      provider: fragment.get("provider") ?? "oauth",
+    } });
+    window.location.hash = "";
+    navigate("/", { replace: true });
+  }, [navigate]);
+
   useEffect(() => {
     if (step === "code") inputs.current[0]?.focus();
   }, [step]);
 
-  const sendCode = (event: FormEvent<HTMLFormElement>) => {
+  const sendCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setDigits(Array(CODE_LENGTH).fill(""));
-    setStep("code");
+    setBusy(true);
+    setError("");
+    try {
+      await requestCode(email);
+      setDigits(Array(CODE_LENGTH).fill(""));
+      setStep("code");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the code");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const verifyCode = (event: FormEvent<HTMLFormElement>) => {
+  const resend = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await requestCode(email);
+      setDigits(Array(CODE_LENGTH).fill(""));
+      inputs.current[0]?.focus();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onVerify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const session = await verifyCode(email, digits.join(""));
+      saveSession(session);
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification failed");
+      setBusy(false);
+    }
   };
 
   const setDigit = (index: number, value: string) => {
@@ -214,7 +267,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
           {step === "email" ? (
             <>
               <div className="lp-auth-sso">
-                <button className="lp-auth-sso-btn" type="button">
+                <a className="lp-auth-sso-btn" href={oauthURL("google")}>
                   <svg
                     viewBox="0 0 24 24"
                     width="17"
@@ -239,8 +292,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
                     />
                   </svg>
                   Continue with Google
-                </button>
-                <button className="lp-auth-sso-btn" type="button">
+                </a>
+                <a className="lp-auth-sso-btn" href={oauthURL("github")}>
                   <svg
                     viewBox="0 0 24 24"
                     width="17"
@@ -253,7 +306,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
                     />
                   </svg>
                   Continue with GitHub
-                </button>
+                </a>
               </div>
 
               <div className="lp-auth-divider">
@@ -274,8 +327,9 @@ export default function AuthPage({ mode }: AuthPageProps) {
                     required
                   />
                 </div>
-                <button className="lp-auth-submit" type="submit">
-                  Email me a code
+                {error ? <p className="lp-auth-error">{error}</p> : null}
+                <button className="lp-auth-submit" type="submit" disabled={busy}>
+                  {busy ? "Sending code…" : "Email me a code"}
                 </button>
               </form>
 
@@ -287,7 +341,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
               </p>
             </>
           ) : (
-            <form onSubmit={verifyCode}>
+            <form onSubmit={onVerify}>
               <div className="lp-auth-otp" role="group" aria-label="6-digit code">
                 {digits.map((digit, index) => (
                   <input
@@ -308,18 +362,19 @@ export default function AuthPage({ mode }: AuthPageProps) {
                   />
                 ))}
               </div>
-              <button className="lp-auth-submit" type="submit">
-                Verify and {signup ? "create account" : "sign in"}
+              {error ? <p className="lp-auth-error">{error}</p> : null}
+              <button className="lp-auth-submit" type="submit" disabled={busy}>
+                {busy
+                  ? "Verifying…"
+                  : `Verify and ${signup ? "create account" : "sign in"}`}
               </button>
               <p className="lp-auth-swap">
                 No code yet?{" "}
                 <button
                   className="lp-auth-resend"
                   type="button"
-                  onClick={() => {
-                    setDigits(Array(CODE_LENGTH).fill(""));
-                    inputs.current[0]?.focus();
-                  }}
+                  disabled={busy}
+                  onClick={resend}
                 >
                   Resend
                 </button>{" "}

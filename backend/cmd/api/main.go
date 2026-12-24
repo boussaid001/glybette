@@ -1,0 +1,64 @@
+// Command api is the entrypoint: loads config, builds adapters, wires the
+// modular monolith and serves until signal.
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"glybette.com/backend/internal/config"
+	"glybette.com/backend/internal/mail"
+	"glybette.com/backend/internal/repository/sqlite"
+	"glybette.com/backend/internal/service"
+	"glybette.com/backend/internal/token"
+	transporthttp "glybette.com/backend/internal/transport/http"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
+	store, err := sqlite.Open(cfg.DBPath)
+	if err != nil {
+		log.Fatalf("sqlite: %v", err)
+	}
+	defer store.Close()
+
+	mailer := mail.NewSMTP(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.MailFrom)
+	issuer := token.NewJWT(cfg.JWTSecret, cfg.JWTTTL)
+	auth := service.NewAuthService(cfg, store, store, mailer, issuer)
+
+	srv := &http.Server{
+		Addr:              fmt.Sprintf(":%d", cfg.Port),
+		Handler:           transporthttp.NewRouter(cfg, auth, issuer),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	go func() {
+		log.Printf("glybette api listening on :%d (%s)", cfg.Port, cfg.Env)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("serve: %v", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Fatalf("shutdown: %v", err)
+	}
+}

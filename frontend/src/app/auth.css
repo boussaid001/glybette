@@ -558,6 +558,23 @@
 .lp-auth-otp input:not(:placeholder-shown) {
   border-color: rgba(23, 24, 33, 0.35);
 }
+a.lp-auth-sso-btn {
+  text-decoration: none;
+}
+.lp-auth-error {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(255, 107, 87, 0.1);
+  border: 1px solid rgba(255, 107, 87, 0.3);
+  color: #b3402c;
+  font-size: 13px;
+  font-weight: 550;
+}
+.lp-auth-submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 .lp-auth-resend {
   border: 0;
   padding: 0;

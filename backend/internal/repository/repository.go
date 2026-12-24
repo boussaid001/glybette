@@ -1,0 +1,29 @@
+package repository
+
+import (
+	"context"
+	"errors"
+
+	"glybette.com/backend/internal/domain"
+)
+
+// ErrNotFound is returned when a record does not exist.
+var ErrNotFound = errors.New("not found")
+
+// UserRepository is the persistence port for identities.
+type UserRepository interface {
+	ByEmail(ctx context.Context, email string) (*domain.User, error)
+	ByID(ctx context.Context, id string) (*domain.User, error)
+	Upsert(ctx context.Context, user *domain.User) (*domain.User, error)
+	List(ctx context.Context, limit, offset int) ([]domain.User, error)
+	Count(ctx context.Context) (int64, error)
+}
+
+// OTPRepository is the persistence port for pending code challenges.
+type OTPRepository interface {
+	Save(ctx context.Context, c *domain.OTPChallenge) error
+	LatestByEmail(ctx context.Context, email string) (*domain.OTPChallenge, error)
+	AddAttempt(ctx context.Context, id string) (int, error)
+	Delete(ctx context.Context, id string) error
+	DeleteExpired(ctx context.Context) (int64, error)
+}

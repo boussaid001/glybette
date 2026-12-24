@@ -1,0 +1,58 @@
+// Package http wires the middleware chain and routes — the composition root
+// of the transport layer.
+package http
+
+import (
+	"github.com/gin-gonic/gin"
+
+	"glybette.com/backend/internal/config"
+	"glybette.com/backend/internal/domain"
+	"glybette.com/backend/internal/service"
+	"glybette.com/backend/internal/token"
+	"glybette.com/backend/internal/transport/http/handlers"
+	mw "glybette.com/backend/internal/transport/http/middleware"
+)
+
+func NewRouter(cfg *config.Config, auth *service.AuthService, issuer token.Issuer) *gin.Engine {
+	if cfg.Env == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	r := gin.New()
+	r.Use(gin.Recovery())
+	r.Use(mw.Security())
+	r.Use(mw.CORS(cfg.CORSOrigins))
+
+	h := handlers.NewAuthHandler(auth)
+
+	api := r.Group("/api/v1")
+	{
+		api.GET("/health", func(c *gin.Context) {
+			c.JSON(200, gin.H{"status": "ok"})
+		})
+
+		// Auth endpoints are the most attacked surface — tightest bucket.
+		authRoutes := api.Group("/auth")
+		authRoutes.Use(mw.RateLimit(cfg.RatePerMin))
+		{
+			authRoutes.POST("/otp/request", h.RequestCode)
+			authRoutes.POST("/otp/verify", h.VerifyCode)
+			authRoutes.GET("/oauth/:provider", h.OAuthBegin)
+			authRoutes.GET("/oauth/:provider/callback", h.OAuthCallback)
+		}
+
+		authed := api.Group("")
+		authed.Use(mw.RequireAuth(func(raw string) (*mw.Claims, error) {
+			c, err := issuer.Parse(raw)
+			if err != nil {
+				return nil, err
+			}
+			return &mw.Claims{UserID: c.UserID, Email: c.Email, Role: string(c.Role)}, nil
+		}))
+		{
+			authed.GET("/me", h.Me)
+			authed.GET("/admin/users",
+				mw.RequireRole(string(domain.RoleAdmin)), h.ListUsers)
+		}
+	}
+	return r
+}
