@@ -494,10 +494,10 @@
   height: min(460px, 58vw);
   inset: 0 -8% auto;
   background:
-    radial-gradient(50% 90% at 12% 8%, rgba(158, 232, 197, 0.8), transparent 72%),
-    radial-gradient(55% 105% at 50% -8%, rgba(197, 178, 250, 0.85), transparent 76%),
-    radial-gradient(50% 90% at 88% 8%, rgba(245, 186, 216, 0.8), transparent 72%),
-    radial-gradient(60% 60% at 50% 95%, rgba(133, 196, 250, 0.4), transparent 80%);
+    radial-gradient(45% 85% at 10% 5%, rgba(158, 232, 197, 0.75), transparent 70%),
+    radial-gradient(50% 100% at 50% -5%, rgba(197, 178, 250, 0.8), transparent 74%),
+    radial-gradient(45% 85% at 90% 5%, rgba(245, 186, 216, 0.75), transparent 70%),
+    linear-gradient(96deg, rgba(158, 232, 197, 0.34), rgba(197, 178, 250, 0.34) 38%, rgba(245, 186, 216, 0.34) 68%, rgba(133, 196, 250, 0.34));
 }
 .ap-hero > :not(.ap-aurora) {
   position: relative;
