@@ -11,7 +11,10 @@ import (
 	"time"
 )
 
-const dialTimeout = 15 * time.Second
+const (
+	dialTimeout = 15 * time.Second
+	sendTimeout = 20 * time.Second
+)
 
 // Mailer is the port through which services send email.
 type Mailer interface {
@@ -60,6 +63,7 @@ func (m *SMTP) Send(ctx context.Context, to, subject, html string) error {
 	if err != nil {
 		return err
 	}
+	_ = conn.SetDeadline(time.Now().Add(sendTimeout))
 	c, err := smtp.NewClient(conn, m.host)
 	if err != nil {
 		return err
@@ -98,6 +102,7 @@ func (m *SMTP) sendTLS(ctx context.Context, addr, from, to, msg string, auth smt
 	if err != nil {
 		return err
 	}
+	_ = conn.SetDeadline(time.Now().Add(sendTimeout))
 	c, err := smtp.NewClient(conn, m.host)
 	if err != nil {
 		return err
