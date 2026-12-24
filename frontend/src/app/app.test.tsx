@@ -1,12 +1,34 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LandingPage } from "@modules/landing";
 import AuthPage from "./AuthPage";
 import NotFound from "./NotFound";
 import StaticPage from "./StaticPage";
 
 afterEach(cleanup);
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth/otp/request")) {
+        return new Response(JSON.stringify({ sent: true }), { status: 202 });
+      }
+      if (url.endsWith("/auth/otp/verify")) {
+        return new Response(
+          JSON.stringify({
+            token: "tok",
+            user: { id: "1", email: "a@b.co", name: "", role: "user", provider: "email" },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    }),
+  );
+});
 
 function withRouter(node: React.ReactElement) {
   return render(<MemoryRouter>{node}</MemoryRouter>);
@@ -46,15 +68,15 @@ describe("AuthPage", () => {
   it("starts on the email step with SSO buttons", () => {
     withRouter(<AuthPage mode="signin" />);
     expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: "Continue with Google" }),
+    ).toHaveAttribute("href", "/api/v1/auth/oauth/google");
     expect(
-      screen.getByRole("button", { name: "Continue with GitHub" }),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: "Continue with GitHub" }),
+    ).toHaveAttribute("href", "/api/v1/auth/oauth/github");
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
 
-  it("moves to the OTP step after email submit", () => {
+  it("moves to the OTP step after email submit", async () => {
     withRouter(<AuthPage mode="signin" />);
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "you@studio.com" },
@@ -62,9 +84,11 @@ describe("AuthPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Email me a code" }),
     );
-    expect(
-      screen.getByRole("group", { name: "6-digit code" }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("group", { name: "6-digit code" }),
+      ).toBeInTheDocument(),
+    );
     expect(screen.getAllByRole("textbox")).toHaveLength(6);
     expect(
       screen.getByRole("button", { name: /Verify and sign in/ }),
@@ -72,13 +96,18 @@ describe("AuthPage", () => {
     expect(screen.getByText("you@studio.com")).toBeInTheDocument();
   });
 
-  it("returns to the email step from the back pill", () => {
+  it("returns to the email step from the back pill", async () => {
     withRouter(<AuthPage mode="signup" />);
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "a@b.co" },
     });
     fireEvent.click(
       screen.getByRole("button", { name: "Email me a code" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /a@b.co/ }),
+      ).toBeInTheDocument(),
     );
     fireEvent.click(screen.getByRole("button", { name: /a@b.co/ }));
     expect(screen.getByLabelText("Email")).toBeInTheDocument();

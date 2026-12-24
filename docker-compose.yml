@@ -8,8 +8,39 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8088:80"
+    depends_on:
+      - backend
     networks:
       - glybette-net
+
+  backend:
+    build: ./backend
+    image: glybette-backend:latest
+    container_name: glybette-backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      APP_ENV: production
+      DB_PATH: /data/glybette.db
+    volumes:
+      - glybette-data:/data
+    expose:
+      - "8080"
+    networks:
+      - glybette-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  glybette-net:
+    name: glybette-net
+    driver: bridge
+
+volumes:
+  glybette-data:
 
 networks:
   glybette-net:
