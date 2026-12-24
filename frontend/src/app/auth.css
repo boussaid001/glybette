@@ -565,14 +565,32 @@ a.lp-auth-sso-btn {
   text-decoration: none;
 }
 .lp-auth-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
   margin: 14px 0 0;
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-radius: 10px;
-  background: rgba(255, 107, 87, 0.1);
-  border: 1px solid rgba(255, 107, 87, 0.3);
-  color: #b3402c;
-  font-size: 13px;
+  background: rgba(224, 70, 44, 0.07);
+  border: 1px solid rgba(224, 70, 44, 0.16);
+  border-left: 3px solid rgba(224, 70, 44, 0.55);
+  color: #a83a26;
+  font-size: 12.5px;
   font-weight: 550;
+  line-height: 1.45;
+  animation: lp-auth-err-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.lp-auth-error svg {
+  flex-shrink: 0;
+  margin-top: 1.5px;
+  opacity: 0.85;
+}
+@keyframes lp-auth-err-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-auth-error { animation: none; }
 }
 .lp-auth-submit:disabled {
   opacity: 0.6;
