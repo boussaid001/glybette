@@ -6,10 +6,25 @@ const groups: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
-      { label: "Product", href: "#features" },
+      { label: "Features", href: "#features" },
       { label: "Surfaces", href: "#surfaces" },
-      { label: "Workflow", href: "#workflow" },
-      { label: "Open the editor", href: "/editor", internal: true },
+      { label: "Automation", href: "#workflow" },
+      { label: "Pricing", href: "/pricing", internal: true },
+      { label: "Sign in", href: "/signin", internal: true },
+    ],
+  },
+  {
+    title: "Download",
+    links: [
+      {
+        label: "Windows app",
+        href: "https://github.com/boussaid001/glybette/releases",
+      },
+      {
+        label: "Linux app",
+        href: "https://github.com/boussaid001/glybette/releases",
+      },
+      { label: "Cloud · browser", href: "/signin", internal: true },
     ],
   },
   {
@@ -38,6 +53,13 @@ const groups: { title: string; links: FooterLink[] }[] = [
         href: "https://boussaidmohamedamine.com/",
       },
       { label: "Contact", href: "mailto:contact@glybette.com" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Terms", href: "/terms", internal: true },
+      { label: "Privacy", href: "/privacy", internal: true },
       {
         label: "CC BY-NC-SA 4.0",
         href: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
@@ -47,13 +69,39 @@ const groups: { title: string; links: FooterLink[] }[] = [
 ];
 
 export function Footer() {
+  const scrollTo =
+    (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      document
+        .querySelector(href)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
   return (
     <footer className="lp-footer">
       <div className="lp-wrap">
         <div className="lp-footer-top">
           <div>
-            <strong>Glybette</strong>
+            <a
+              className="lp-footer-brand"
+              href="#top"
+              onClick={(event) => {
+                event.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              <img
+                src="/brand/glybette-symbol.png"
+                alt=""
+                width={26}
+                height={26}
+              />
+              <strong>Glybette</strong>
+            </a>
             <p>A fast, free-form design editor for visual work.</p>
+            <p className="lp-footer-fine">
+              Browser and desktop. Same canvas, same files.
+            </p>
           </div>
           {groups.map((group) => (
             <nav key={group.title} aria-label={group.title}>
@@ -68,7 +116,9 @@ export function Footer() {
                         {link.label}
                       </a>
                     ) : (
-                      <a href={link.href}>{link.label}</a>
+                      <a href={link.href} onClick={scrollTo(link.href)}>
+                        {link.label}
+                      </a>
                     )}
                   </li>
                 ))}

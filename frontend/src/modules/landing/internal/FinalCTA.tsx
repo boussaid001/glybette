@@ -9,8 +9,8 @@ export function FinalCTA() {
           Open Glybette, place the first object, and see whether the idea keeps
           moving.
         </p>
-        <Link className="lp-btn lp-btn-ink" to="/editor">
-          Open the editor
+        <Link className="lp-btn lp-btn-ink" to="/signin">
+          Sign in
         </Link>
       </div>
     </section>

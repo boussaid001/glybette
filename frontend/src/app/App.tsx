@@ -1,8 +1,11 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { LandingPage } from "@modules/landing";
+import AuthPage from "./AuthPage";
+import PricingPage from "./PricingPage";
+import StaticPage from "./StaticPage";
+import NotFound from "./NotFound";
 
-const EditorPage = lazy(() => import("./EditorPage"));
 const ProductPreview = lazy(() => import("./ProductPreview"));
 
 function PreviewFallback() {
@@ -32,15 +35,14 @@ export default function App() {
             />
           }
         />
-        <Route
-          path="/editor"
-          element={
-            <Suspense fallback={null}>
-              <EditorPage />
-            </Suspense>
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/signin" element={<AuthPage mode="signin" />} />
+        <Route path="/signup" element={<AuthPage mode="signup" />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/changelog" element={<StaticPage page="changelog" />} />
+        <Route path="/docs" element={<StaticPage page="docs" />} />
+        <Route path="/terms" element={<StaticPage page="terms" />} />
+        <Route path="/privacy" element={<StaticPage page="privacy" />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );

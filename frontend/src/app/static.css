@@ -1,0 +1,331 @@
+.sp {
+  --ink: #171821;
+  --lime: #d7ff3f;
+  --canvas: #f8f7f2;
+  --paper: #fdfcf9;
+  --line: rgba(23, 24, 33, 0.12);
+  --muted: #5c5e68;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+}
+.sp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 22px 24px;
+}
+.sp-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.sp-logo span {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sp-signin {
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--canvas);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sp-main {
+  flex: 1;
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 56px 24px 40px;
+}
+.sp-main h1 {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 5vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  margin: 0;
+}
+.sp-intro {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 17px;
+  max-width: 52ch;
+}
+.sp-updated {
+  margin-top: 8px;
+  color: #6e707a;
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: 0.03em;
+}
+.sp-section {
+  margin-top: 44px;
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+}
+.sp-section h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 14px;
+}
+.sp-section p {
+  color: #3a3b44;
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 0 0 12px;
+  max-width: 68ch;
+}
+.sp-section ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 9px;
+}
+.sp-section li {
+  position: relative;
+  padding-left: 22px;
+  color: #3a3b44;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.sp-section li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--lime);
+}
+.sp-footer {
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 26px 24px 36px;
+}
+.sp-footer a {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.sp-footer a:hover {
+  color: var(--ink);
+}
+/* 404 — the page IS the canvas */
+.sp-nf {
+  background-image: radial-gradient(
+    circle,
+    rgba(23, 24, 33, 0.1) 1px,
+    transparent 1px
+  );
+  background-size: 26px 26px;
+  overflow: hidden;
+}
+.sp-nf-header {
+  position: relative;
+  z-index: 2;
+}
+.sp-nf-stage {
+  position: relative;
+  flex: 1;
+  min-height: 380px;
+}
+.sp-nf-code {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -56%;
+  font-family: var(--font-display);
+  font-size: clamp(120px, 24vw, 250px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  color: var(--ink);
+  opacity: 0.07;
+  margin: 0;
+}
+.sp-nf-select {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -56%;
+  width: min(62vw, 560px);
+  height: clamp(150px, 27vw, 300px);
+  border: 2px dashed #6ec5ff;
+  border-radius: 16px;
+  animation: sp-nf-pulse 2.6s ease-in-out infinite;
+}
+.sp-nf-handle {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: #fff;
+  border: 1.5px solid #6ec5ff;
+}
+.sp-nf-tl {
+  left: -6px;
+  top: -6px;
+}
+.sp-nf-tr {
+  right: -6px;
+  top: -6px;
+}
+.sp-nf-bl {
+  left: -6px;
+  bottom: -6px;
+}
+.sp-nf-br {
+  right: -6px;
+  bottom: -6px;
+}
+.sp-nf-tag {
+  position: absolute;
+  left: 14px;
+  bottom: -34px;
+  padding: 5px 11px;
+  border-radius: 7px;
+  background: #6ec5ff;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.sp-nf-inspector {
+  position: absolute;
+  right: 7%;
+  top: 16%;
+  width: 200px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 50px -26px rgba(23, 24, 33, 0.3);
+  text-align: left;
+  transform: rotate(1.5deg);
+  animation: sp-nf-float 7s ease-in-out infinite;
+}
+.sp-nf-inspector b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6e707a;
+  margin-bottom: 10px;
+}
+.sp-nf-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid rgba(23, 24, 33, 0.07);
+  font-size: 12.5px;
+}
+.sp-nf-row span {
+  color: var(--muted);
+  font-weight: 550;
+}
+.sp-nf-row em {
+  font-style: normal;
+  font-weight: 650;
+  color: var(--ink);
+}
+.sp-nf-cursor {
+  position: absolute;
+  left: 24%;
+  top: 62%;
+  filter: drop-shadow(0 4px 8px rgba(23, 24, 33, 0.25));
+  animation: sp-nf-drift 6s ease-in-out infinite;
+}
+.sp-nf-copy {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 0 24px 46px;
+}
+.sp-nf-copy h2 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+.sp-nf-copy p {
+  color: var(--muted);
+  font-size: 15.5px;
+  max-width: 46ch;
+  margin: 12px auto 24px;
+  line-height: 1.6;
+}
+.sp-nf-status {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  background: rgba(253, 252, 249, 0.7);
+  color: #6e707a;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+@keyframes sp-nf-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes sp-nf-drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  35% {
+    transform: translate(60px, -46px);
+  }
+  70% {
+    transform: translate(-20px, 28px);
+  }
+}
+@keyframes sp-nf-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
+@media (max-width: 760px) {
+  .sp-nf-inspector {
+    display: none;
+  }
+}
