@@ -47,6 +47,59 @@
 .ap-loading {
   min-height: 100dvh;
   background: var(--ink);
+  display: grid;
+  place-items: center;
+}
+.ap-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--canvas);
+  animation: ap-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ap-loader b {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.ap-loader em {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ap-loader-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+}
+.ap-loader-ring img {
+  border-radius: 14px;
+  animation: ap-loader-breathe 1.6s ease-in-out infinite;
+}
+.ap-loader-ring::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 20px;
+  border: 2.5px solid transparent;
+  border-top-color: var(--lime);
+  border-right-color: var(--lime);
+  animation: ap-loader-spin 0.9s linear infinite;
+}
+@keyframes ap-loader-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes ap-loader-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-loader-ring::before, .ap-loader-ring img, .ap-loader { animation: none; }
 }
 
 /* ---------- entrance motion (first mount only) ---------- */

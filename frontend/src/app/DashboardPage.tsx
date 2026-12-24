@@ -408,7 +408,17 @@ export default function DashboardPage() {
   }, [accountOpen, moreOpen]);
 
   if (!checked) {
-    return <div className="ap-root ap-loading" aria-label="Checking session" />;
+    return (
+      <div className="ap-root ap-loading" data-theme={theme} role="status" aria-label="Checking session">
+        <div className="ap-loader">
+          <span className="ap-loader-ring" aria-hidden="true">
+            <img src="/brand/glybette-app-icon.png" alt="" width={44} height={44} />
+          </span>
+          <b>Glybette</b>
+          <em>Preparing your canvas…</em>
+        </div>
+      </div>
+    );
   }
   if (!user) return null;
 
