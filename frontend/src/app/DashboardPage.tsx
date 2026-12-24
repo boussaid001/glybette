@@ -218,16 +218,11 @@ function TplCard({ t, i }: { t: Template; i: number }) {
 const PAGE = 12;
 
 function Avatar({ user, size }: { user: SessionUser; size?: "sm" | "lg" }) {
+  const name = user.name || user.email.split("@").at(0) || "?";
+  const initials = name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
   return (
     <span className={`ap-avatar ${size ? `ap-avatar-${size}` : ""}`} aria-hidden="true">
-      {user.avatarUrl ? (
-        <img src={user.avatarUrl} alt="" />
-      ) : (
-        <svg viewBox="0 0 24 24" width="55%" height="55%">
-          <circle cx="12" cy="8.4" r="3.9" fill="currentColor" opacity="0.95" />
-          <path d="M12 13.6c-3.9 0-7 2.4-7.4 5.6a.9.9 0 0 0 .9 1h13a.9.9 0 0 0 .9-1c-.4-3.2-3.5-5.6-7.4-5.6Z" fill="currentColor" opacity="0.95" />
-        </svg>
-      )}
+      {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials}
     </span>
   );
 }
@@ -445,6 +440,7 @@ export default function DashboardPage() {
 
   const displayName = user.name || user.email.split("@").at(0) || "there";
   const firstName = displayName.split(" ").at(0) ?? "";
+  const initials = displayName.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
   return (
     <div className="ap-root" data-theme={theme}>
@@ -546,12 +542,7 @@ export default function DashboardPage() {
             aria-expanded={accountOpen}
             aria-label={`Account — ${user.email}`}
           >
-            {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : (
-              <svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true">
-                <circle cx="12" cy="8.4" r="3.9" fill="currentColor" opacity="0.95" />
-                <path d="M12 13.6c-3.9 0-7 2.4-7.4 5.6a.9.9 0 0 0 .9 1h13a.9.9 0 0 0 .9-1c-.4-3.2-3.5-5.6-7.4-5.6Z" fill="currentColor" opacity="0.95" />
-              </svg>
-            )}
+            {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials}
           </button>
         </div>
       </aside>
@@ -602,6 +593,16 @@ export default function DashboardPage() {
                 placeholder={tab === "templates" ? "Search templates" : "AI"}
               />
               <kbd className="ap-kbd" aria-hidden="true">/</kbd>
+              <button
+                className="ap-search-go"
+                type="button"
+                aria-label="Create"
+                onClick={() => setTab("templates")}
+              >
+                <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true">
+                  <path d="M3 9h11M10 4.5 14.5 9 10 13.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                </svg>
+              </button>
             </div>
 
             <div className="ap-filters" aria-label="Quick filters" style={{ "--i": 4 } as React.CSSProperties}>
@@ -695,9 +696,25 @@ export default function DashboardPage() {
                     </svg>
                     <span>New design</span>
                   </button>
+                  {TEMPLATES.slice(0, 3).map((t) => (
+                    <button
+                      key={t.label}
+                      className={`ap-recent-tpl ap-tone-${t.tone}`}
+                      type="button"
+                      onClick={() => setTab("templates")}
+                    >
+                      <span className="ap-recent-tpl-art" aria-hidden="true">
+                        <img src={pic(t.img)} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                      </span>
+                      <span className="ap-recent-tpl-meta">
+                        <b>{t.label}</b>
+                        <em>Template</em>
+                      </span>
+                    </button>
+                  ))}
                 </div>
                 <p className="ap-recent-sub">
-                  Your canvases land here the moment you start designing.
+                  Your canvases land here — start from a template to fill this space.
                 </p>
               </section>
 
