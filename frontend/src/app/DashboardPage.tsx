@@ -548,9 +548,9 @@ export default function DashboardPage() {
       </aside>
 
       <div className="ap-body">
+        <div className="ap-aurora" aria-hidden="true" />
         <main className="ap-main">
           <section className="ap-hero">
-            <div className="ap-aurora" aria-hidden="true" />
             <p className="ap-hero-eyebrow" style={{ "--i": 0 } as React.CSSProperties}>
               {greeting}
             </p>

@@ -440,15 +440,15 @@
 }
 .ap-aurora {
   position: absolute;
-  inset: 0 -12% auto;
-  height: min(560px, 64vw);
+  inset: 0 0 auto;
+  height: min(640px, 74vh);
   background:
-    radial-gradient(540px 250px at 50% 76%, rgba(215, 255, 63, 0.11), transparent 70%),
-    radial-gradient(320px 150px at 50% 90%, rgba(215, 255, 63, 0.07), transparent 75%);
+    radial-gradient(560px 260px at 50% 330px, rgba(215, 255, 63, 0.11), transparent 70%),
+    radial-gradient(340px 160px at 50% 400px, rgba(215, 255, 63, 0.07), transparent 75%);
   filter: blur(14px);
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 96%);
-  mask-image: linear-gradient(to bottom, #000 45%, transparent 96%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 94%);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 94%);
 }
 .ap-aurora::before {
   content: "";
@@ -491,8 +491,8 @@
   );
 }
 .ap-root[data-theme="light"] .ap-aurora {
-  height: min(460px, 58vw);
-  inset: 0 -8% auto;
+  height: min(560px, 66vh);
+  inset: 0 0 auto;
   background:
     radial-gradient(45% 85% at 10% 5%, rgba(158, 232, 197, 0.75), transparent 70%),
     radial-gradient(50% 100% at 50% -5%, rgba(197, 178, 250, 0.8), transparent 74%),
