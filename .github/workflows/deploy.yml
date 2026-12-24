@@ -70,6 +70,11 @@ jobs:
             git checkout main
             git reset --hard origin/main
 
+            if [ ! -s backend/.env ]; then
+              echo "::error::backend/.env is missing on the server — copy it before deploying" >&2
+              exit 1
+            fi
+
             sudo docker compose up -d --build
             sudo docker image prune -f
             sudo docker compose ps

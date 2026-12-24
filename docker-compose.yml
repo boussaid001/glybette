@@ -41,8 +41,3 @@ networks:
 
 volumes:
   glybette-data:
-
-networks:
-  glybette-net:
-    name: glybette-net
-    driver: bridge
