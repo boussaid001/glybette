@@ -5,20 +5,68 @@ import (
 	"net/http"
 	"net/mail"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"glybette.com/backend/internal/config"
 	"glybette.com/backend/internal/domain"
 	"glybette.com/backend/internal/service"
 	mw "glybette.com/backend/internal/transport/http/middleware"
 )
 
+const (
+	accessCookie  = "glybette_access"
+	refreshCookie = "glybette_refresh"
+)
+
 type AuthHandler struct {
 	svc *service.AuthService
+	cfg *config.Config
 }
 
-func NewAuthHandler(svc *service.AuthService) *AuthHandler {
-	return &AuthHandler{svc: svc}
+func NewAuthHandler(cfg *config.Config, svc *service.AuthService) *AuthHandler {
+	return &AuthHandler{svc: svc, cfg: cfg}
+}
+
+func secureRequest(c *gin.Context) bool {
+	return c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+}
+
+// setSession writes the pair as HttpOnly cookies — never readable from JS.
+// The refresh cookie is Strict and scoped to the auth endpoints only.
+func (h *AuthHandler) setSession(c *gin.Context, s *service.Session) {
+	secure := secureRequest(c)
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name: accessCookie, Value: s.AccessToken, Path: "/",
+		MaxAge: int(h.cfg.JWTTTL.Seconds()), Expires: time.Now().Add(h.cfg.JWTTTL),
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode,
+	})
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name: refreshCookie, Value: s.RefreshToken, Path: "/api/v1/auth",
+		MaxAge: int(h.cfg.RefreshTTL.Seconds()), Expires: time.Now().Add(h.cfg.RefreshTTL),
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode,
+	})
+}
+
+func clearSession(c *gin.Context) {
+	secure := secureRequest(c)
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name: accessCookie, Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode,
+	})
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name: refreshCookie, Path: "/api/v1/auth", MaxAge: -1,
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode,
+	})
+}
+
+func readRefresh(c *gin.Context) string {
+	raw, err := c.Cookie(refreshCookie)
+	if err != nil {
+		return ""
+	}
+	return raw
 }
 
 type userDTO struct {
@@ -73,10 +121,11 @@ func (h *AuthHandler) VerifyCode(c *gin.Context) {
 		return
 	}
 
-	tok, user, err := h.svc.VerifyCode(c.Request.Context(), body.Email, body.Code)
+	session, err := h.svc.VerifyCode(c.Request.Context(), body.Email, body.Code)
 	switch {
 	case err == nil:
-		c.JSON(http.StatusOK, gin.H{"token": tok, "user": toDTO(user)})
+		h.setSession(c, session)
+		c.JSON(http.StatusOK, gin.H{"user": toDTO(session.User)})
 	case err == service.ErrCodeInvalid,
 		err == service.ErrCodeExpired,
 		err == service.ErrTooManyTries:
@@ -120,19 +169,13 @@ func (h *AuthHandler) OAuthCallback(c *gin.Context) {
 		return
 	}
 
-	tok, user, err := h.svc.OAuthComplete(c.Request.Context(), provider, code, callbackURI(c, provider))
+	session, err := h.svc.OAuthComplete(c.Request.Context(), provider, code, callbackURI(c, provider))
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "sign-in failed"})
 		return
 	}
-	// Hand the session to the SPA through the URL fragment. Host-relative so
-	// the same code serves localhost (vite proxy) and production.
-	scheme := "http"
-	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	c.Redirect(http.StatusFound,
-		scheme+"://"+c.Request.Host+"/app#token="+tok+"&role="+string(user.Role))
+	h.setSession(c, session)
+	c.Redirect(http.StatusFound, "/dashboard")
 }
 
 func callbackURI(c *gin.Context, provider string) string {
@@ -172,4 +215,43 @@ func (h *AuthHandler) ListUsers(c *gin.Context) {
 		dtos[i] = toDTO(&users[i])
 	}
 	c.JSON(http.StatusOK, gin.H{"users": dtos, "total": total})
+}
+
+// Login authenticates the credential account (seeded admin) by password.
+func (h *AuthHandler) Login(c *gin.Context) {
+	var body struct {
+		Email    string `json:"email" binding:"required"`
+		Password string `json:"password" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || !validEmail(body.Email) ||
+		len(body.Password) > 128 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "email and password required"})
+		return
+	}
+	session, err := h.svc.PasswordLogin(c.Request.Context(), body.Email, body.Password)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	h.setSession(c, session)
+	c.JSON(http.StatusOK, gin.H{"user": toDTO(session.User)})
+}
+
+// Refresh rotates the pair from the HttpOnly refresh cookie.
+func (h *AuthHandler) Refresh(c *gin.Context) {
+	session, err := h.svc.Refresh(c.Request.Context(), readRefresh(c))
+	if err != nil {
+		clearSession(c)
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	h.setSession(c, session)
+	c.JSON(http.StatusOK, gin.H{"user": toDTO(session.User)})
+}
+
+// Logout revokes the refresh token and clears both cookies.
+func (h *AuthHandler) Logout(c *gin.Context) {
+	h.svc.Logout(c.Request.Context(), readRefresh(c))
+	clearSession(c)
+	c.Status(http.StatusNoContent)
 }

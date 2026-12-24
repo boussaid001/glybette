@@ -33,6 +33,7 @@ func CORS(allowed []string) gin.HandlerFunc {
 			h.Set("Vary", "Origin")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 			h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			h.Set("Access-Control-Allow-Credentials", "true")
 			h.Set("Access-Control-Max-Age", "600")
 		}
 		if c.Request.Method == http.MethodOptions {
@@ -43,16 +44,23 @@ func CORS(allowed []string) gin.HandlerFunc {
 	}
 }
 
-// RequireAuth validates the Bearer token and stores claims in context.
+// RequireAuth validates the session — the HttpOnly access cookie first, the
+// Bearer header as an API-client fallback — and stores claims in context.
 func RequireAuth(parse func(string) (*Claims, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		header := c.GetHeader("Authorization")
-		if !strings.HasPrefix(header, "Bearer ") {
+		raw, err := c.Cookie("glybette_access")
+		if err != nil || raw == "" {
+			header := c.GetHeader("Authorization")
+			if strings.HasPrefix(header, "Bearer ") {
+				raw = strings.TrimPrefix(header, "Bearer ")
+			}
+		}
+		if raw == "" {
 			c.AbortWithStatusJSON(http.StatusUnauthorized,
 				gin.H{"error": "missing token"})
 			return
 		}
-		claims, err := parse(strings.TrimPrefix(header, "Bearer "))
+		claims, err := parse(raw)
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized,
 				gin.H{"error": "invalid or expired token"})

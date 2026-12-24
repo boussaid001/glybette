@@ -16,6 +16,7 @@ type Config struct {
 	DBPath       string
 	JWTSecret    string
 	JWTTTL       time.Duration
+	RefreshTTL   time.Duration
 	OTPTTL       time.Duration
 	OTPMaxTries  int
 	OTPPepper    string
@@ -27,6 +28,8 @@ type Config struct {
 	MailFrom     string
 	AppURL       string
 	AdminEmails  map[string]bool
+	AdminEmail   string
+	AdminPass    string
 	CORSOrigins  []string
 	RatePerMin   int
 	GoogleID     string
@@ -76,7 +79,8 @@ func Load() (*Config, error) {
 		Env:          env("APP_ENV", "development"),
 		DBPath:       env("DB_PATH", "./data/glybette.db"),
 		JWTSecret:    os.Getenv("JWT_SECRET"),
-		JWTTTL:       envDur("JWT_TTL", "24h"),
+		JWTTTL:       envDur("JWT_TTL", "15m"),
+		RefreshTTL:   envDur("REFRESH_TTL", "720h"),
 		OTPTTL:       envDur("OTP_TTL", "10m"),
 		OTPMaxTries:  envInt("OTP_MAX_TRIES", 5),
 		OTPPepper:    os.Getenv("OTP_PEPPER"),
@@ -93,6 +97,8 @@ func Load() (*Config, error) {
 		GoogleSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GitHubID:     os.Getenv("GITHUB_CLIENT_ID"),
 		GitHubSecret: os.Getenv("GITHUB_CLIENT_SECRET"),
+		AdminEmail:   strings.ToLower(os.Getenv("ADMIN_EMAIL")),
+		AdminPass:    os.Getenv("ADMIN_PASSWORD"),
 	}
 
 	admins := list("ADMIN_EMAILS")

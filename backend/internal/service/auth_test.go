@@ -81,6 +81,32 @@ func (m *memOTPs) Delete(_ context.Context, id string) error {
 }
 func (m *memOTPs) DeleteExpired(context.Context) (int64, error) { return 0, nil }
 
+type memRefresh struct{ byHash map[string]*domain.RefreshToken }
+
+func newMemRefresh() *memRefresh {
+	return &memRefresh{byHash: map[string]*domain.RefreshToken{}}
+}
+func (m *memRefresh) SaveToken(_ context.Context, t *domain.RefreshToken) error {
+	m.byHash[t.TokenHash] = t
+	return nil
+}
+func (m *memRefresh) ValidByHash(_ context.Context, h string) (*domain.RefreshToken, error) {
+	t, ok := m.byHash[h]
+	if !ok || t.Revoked || time.Now().After(t.ExpiresAt) {
+		return nil, repository.ErrNotFound
+	}
+	return t, nil
+}
+func (m *memRefresh) Revoke(_ context.Context, id string) error {
+	for _, t := range m.byHash {
+		if t.ID == id {
+			t.Revoked = true
+		}
+	}
+	return nil
+}
+func (m *memRefresh) DeleteExpiredTokens(context.Context) (int64, error) { return 0, nil }
+
 type fakeMailer struct {
 	lastHTML string
 	sent     int
@@ -98,11 +124,12 @@ func testService() (*AuthService, *fakeMailer) {
 		OTPMaxTries: 5,
 		OTPPepper:   "test-pepper",
 		ResendEvery: 60 * time.Second,
+		RefreshTTL:  30 * 24 * time.Hour,
 		AppURL:      "http://localhost",
 		AdminEmails: map[string]bool{"admin@glybette.com": true},
 	}
 	m := &fakeMailer{}
-	svc := NewAuthService(cfg, newMemUsers(), newMemOTPs(), m,
+	svc := NewAuthService(cfg, newMemUsers(), newMemOTPs(), newMemRefresh(), m,
 		token.NewJWT("test-secret-test-secret-test-secret", time.Hour))
 	return svc, m
 }
@@ -134,12 +161,13 @@ func TestOTPRoundTrip(t *testing.T) {
 	}
 	code := extractCode(t, mailer.lastHTML)
 
-	tok, user, err := svc.VerifyCode(ctx, "dev@test.com", code)
+	sess, err := svc.VerifyCode(ctx, "dev@test.com", code)
 	if err != nil {
 		t.Fatalf("verify: %v", err)
 	}
-	if tok == "" || user.Role != domain.RoleUser || user.Email != "dev@test.com" {
-		t.Fatalf("bad session: %+v", user)
+	if sess.AccessToken == "" || sess.RefreshToken == "" ||
+		sess.User.Role != domain.RoleUser || sess.User.Email != "dev@test.com" {
+		t.Fatalf("bad session: %+v", sess.User)
 	}
 }
 
@@ -148,12 +176,12 @@ func TestAdminRoleAssigned(t *testing.T) {
 	ctx := context.Background()
 	_ = svc.RequestCode(ctx, "admin@glybette.com")
 	code := extractCode(t, mailer.lastHTML)
-	_, user, err := svc.VerifyCode(ctx, "admin@glybette.com", code)
+	sess, err := svc.VerifyCode(ctx, "admin@glybette.com", code)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.Role != domain.RoleAdmin {
-		t.Fatalf("expected admin, got %s", user.Role)
+	if sess.User.Role != domain.RoleAdmin {
+		t.Fatalf("expected admin, got %s", sess.User.Role)
 	}
 }
 
@@ -163,11 +191,11 @@ func TestWrongCodeCountsAttempts(t *testing.T) {
 	_ = svc.RequestCode(ctx, "a@b.co")
 
 	for i := 0; i < 5; i++ {
-		if _, _, err := svc.VerifyCode(ctx, "a@b.co", "000000"); err == nil {
+		if _, err := svc.VerifyCode(ctx, "a@b.co", "000000"); err == nil {
 			t.Fatal("wrong code accepted")
 		}
 	}
-	if _, _, err := svc.VerifyCode(ctx, "a@b.co", "000000"); !errors.Is(err, ErrTooManyTries) {
+	if _, err := svc.VerifyCode(ctx, "a@b.co", "000000"); !errors.Is(err, ErrTooManyTries) {
 		t.Fatalf("expected ErrTooManyTries, got %v", err)
 	}
 }
@@ -178,5 +206,49 @@ func TestResendCooldown(t *testing.T) {
 	_ = svc.RequestCode(ctx, "a@b.co")
 	if err := svc.RequestCode(ctx, "a@b.co"); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("expected cooldown, got %v", err)
+	}
+}
+
+func TestRefreshRotates(t *testing.T) {
+	svc, mailer := testService()
+	ctx := context.Background()
+	_ = svc.RequestCode(ctx, "a@b.co")
+	sess, err := svc.VerifyCode(ctx, "a@b.co", extractCode(t, mailer.lastHTML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := svc.Refresh(ctx, sess.RefreshToken)
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if next.RefreshToken == sess.RefreshToken || next.AccessToken == sess.AccessToken {
+		t.Fatal("tokens were not rotated")
+	}
+	if _, err := svc.Refresh(ctx, sess.RefreshToken); !errors.Is(err, ErrSessionInvalid) {
+		t.Fatalf("replayed refresh token accepted: %v", err)
+	}
+}
+
+func TestPasswordLoginAndSeed(t *testing.T) {
+	svc, _ := testService()
+	ctx := context.Background()
+	svc.cfg.AdminEmail = "boss@glybette.com"
+	svc.cfg.AdminPass = "admin123456789"
+	if err := svc.SeedAdmin(ctx); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if _, err := svc.PasswordLogin(ctx, "boss@glybette.com", "wrong-password"); !errors.Is(err, ErrBadCredentials) {
+		t.Fatalf("bad password accepted: %v", err)
+	}
+	sess, err := svc.PasswordLogin(ctx, "Boss@Glybette.com", "admin123456789")
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if sess.User.Role != domain.RoleAdmin {
+		t.Fatalf("expected admin, got %s", sess.User.Role)
+	}
+	svc.Logout(ctx, sess.RefreshToken)
+	if _, err := svc.Refresh(ctx, sess.RefreshToken); !errors.Is(err, ErrSessionInvalid) {
+		t.Fatalf("revoked refresh token accepted: %v", err)
 	}
 }

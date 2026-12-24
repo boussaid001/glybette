@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { LandingPage } from "@modules/landing";
 import AuthPage from "./AuthPage";
-import AppPage from "./AppPage";
+import DashboardPage from "./DashboardPage";
 import PricingPage from "./PricingPage";
 import StaticPage from "./StaticPage";
 import NotFound from "./NotFound";
@@ -38,7 +38,8 @@ export default function App() {
         />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
-        <Route path="/app" element={<AppPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/app" element={<Navigate to="/dashboard" replace />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/changelog" element={<StaticPage page="changelog" />} />
         <Route path="/docs" element={<StaticPage page="docs" />} />

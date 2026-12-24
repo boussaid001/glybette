@@ -34,7 +34,12 @@ func main() {
 
 	mailer := mail.NewSMTP(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.MailFrom)
 	issuer := token.NewJWT(cfg.JWTSecret, cfg.JWTTTL)
-	auth := service.NewAuthService(cfg, store, store, mailer, issuer)
+	auth := service.NewAuthService(cfg, store, store, store, mailer, issuer)
+
+	// Seed the credential admin from env before serving traffic.
+	if err := auth.SeedAdmin(context.Background()); err != nil {
+		log.Fatalf("admin seed: %v", err)
+	}
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),

@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LandingPage } from "@modules/landing";
 import AuthPage from "./AuthPage";
-import AppPage from "./AppPage";
+import DashboardPage from "./DashboardPage";
 import NotFound from "./NotFound";
 import StaticPage from "./StaticPage";
 
@@ -17,10 +17,9 @@ beforeEach(() => {
       if (url.endsWith("/auth/otp/request")) {
         return new Response(JSON.stringify({ sent: true }), { status: 202 });
       }
-      if (url.endsWith("/auth/otp/verify")) {
+      if (url.endsWith("/auth/otp/verify") || url.endsWith("/auth/login")) {
         return new Response(
           JSON.stringify({
-            token: "tok",
             user: { id: "1", email: "a@b.co", name: "", role: "user", provider: "email" },
           }),
           { status: 200 },
@@ -154,28 +153,19 @@ describe("NotFound", () => {
   });
 });
 
-describe("AppPage", () => {
-  it("shows the empty workspace when a session exists", () => {
-    localStorage.setItem("glybette_token", "tok");
-    localStorage.setItem(
-      "glybette_user",
-      JSON.stringify({ id: "1", email: "a@b.co", name: "", role: "admin", provider: "email" }),
-    );
-    withRouter(<AppPage />);
-    expect(screen.getByText("A blank canvas.")).toBeTruthy();
-    expect(screen.getByText("admin")).toBeTruthy();
-    expect(screen.getByText("a@b.co")).toBeTruthy();
-    localStorage.clear();
+describe("DashboardPage", () => {
+  it("shows the empty workspace when the session resolves", async () => {
+    withRouter(<DashboardPage />);
+    await waitFor(() => expect(screen.getByText("A blank canvas.")).toBeTruthy());
+    expect(screen.getByText("g@b.co")).toBeTruthy();
   });
 
-  it("captures an oauth fragment and hydrates the session", async () => {
-    window.location.hash = "#token=oauth-tok&role=user";
-    withRouter(<AppPage />);
-    await waitFor(() =>
-      expect(localStorage.getItem("glybette_token")).toBe("oauth-tok"),
+  it("renders nothing while the session is being checked", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 401 })),
     );
-    expect(screen.getByText("g@b.co")).toBeTruthy();
-    window.location.hash = "";
-    localStorage.clear();
+    withRouter(<DashboardPage />);
+    expect(screen.queryByText("A blank canvas.")).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -62,8 +63,26 @@ CREATE TABLE IF NOT EXISTS otp_challenges (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_otp_email ON otp_challenges(email, created_at);
+
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id),
+  token_hash TEXT NOT NULL UNIQUE,
+  revoked    INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_refresh_user ON refresh_tokens(user_id);
 `)
-	return err
+	if err != nil {
+		return err
+	}
+	// Users table predates password auth — add the column if missing.
+	_, err = db.Exec(`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return err
+	}
+	return nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -74,7 +93,7 @@ func scanUser(row *sql.Row) (*domain.User, error) {
 	var u domain.User
 	var created, updated string
 	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.Provider,
-		&u.ProviderID, &created, &updated)
+		&u.ProviderID, &u.PasswordHash, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -88,13 +107,13 @@ func scanUser(row *sql.Row) (*domain.User, error) {
 
 func (s *Store) ByEmail(ctx context.Context, email string) (*domain.User, error) {
 	return scanUser(s.db.QueryRowContext(ctx,
-		`SELECT id,email,name,role,provider,provider_id,created_at,updated_at
+		`SELECT id,email,name,role,provider,provider_id,password_hash,created_at,updated_at
 		 FROM users WHERE email = ?`, email))
 }
 
 func (s *Store) ByID(ctx context.Context, id string) (*domain.User, error) {
 	return scanUser(s.db.QueryRowContext(ctx,
-		`SELECT id,email,name,role,provider,provider_id,created_at,updated_at
+		`SELECT id,email,name,role,provider,provider_id,password_hash,created_at,updated_at
 		 FROM users WHERE id = ?`, id))
 }
 
@@ -102,14 +121,17 @@ func (s *Store) ByID(ctx context.Context, id string) (*domain.User, error) {
 func (s *Store) Upsert(ctx context.Context, u *domain.User) (*domain.User, error) {
 	now := time.Now().UTC().Format(rfc)
 	_, err := s.db.ExecContext(ctx, `
-INSERT INTO users (id,email,name,role,provider,provider_id,created_at,updated_at)
-VALUES (?,?,?,?,?,?,?,?)
+INSERT INTO users (id,email,name,role,provider,provider_id,password_hash,created_at,updated_at)
+VALUES (?,?,?,?,?,?,?,?,?)
 ON CONFLICT(email) DO UPDATE SET
   name = CASE WHEN excluded.name != '' THEN excluded.name ELSE users.name END,
+  role = excluded.role,
   provider = excluded.provider,
   provider_id = CASE WHEN excluded.provider_id != '' THEN excluded.provider_id ELSE users.provider_id END,
+  password_hash = CASE WHEN excluded.password_hash != '' THEN excluded.password_hash ELSE users.password_hash END,
   updated_at = excluded.updated_at`,
-		u.ID, u.Email, u.Name, string(u.Role), u.Provider, u.ProviderID, now, now)
+		u.ID, u.Email, u.Name, string(u.Role), u.Provider, u.ProviderID,
+		u.PasswordHash, now, now)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +140,7 @@ ON CONFLICT(email) DO UPDATE SET
 
 func (s *Store) List(ctx context.Context, limit, offset int) ([]domain.User, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id,email,name,role,provider,provider_id,created_at,updated_at
+		`SELECT id,email,name,role,provider,provider_id,password_hash,created_at,updated_at
 		 FROM users ORDER BY created_at DESC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
@@ -130,7 +152,7 @@ func (s *Store) List(ctx context.Context, limit, offset int) ([]domain.User, err
 		var u domain.User
 		var created, updated string
 		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.Provider,
-			&u.ProviderID, &created, &updated); err != nil {
+			&u.ProviderID, &u.PasswordHash, &created, &updated); err != nil {
 			return nil, err
 		}
 		u.CreatedAt, _ = time.Parse(rfc, created)
@@ -196,6 +218,52 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 func (s *Store) DeleteExpired(ctx context.Context) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
 		`DELETE FROM otp_challenges WHERE expires_at < ?`,
+		time.Now().UTC().Format(rfc))
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// --- refresh tokens ---
+
+func (s *Store) SaveToken(ctx context.Context, t *domain.RefreshToken) error {
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO refresh_tokens (id,user_id,token_hash,revoked,expires_at,created_at)
+VALUES (?,?,?,?,?,?)`,
+		t.ID, t.UserID, t.TokenHash, t.Revoked,
+		t.ExpiresAt.UTC().Format(rfc), t.CreatedAt.UTC().Format(rfc))
+	return err
+}
+
+func (s *Store) ValidByHash(ctx context.Context, tokenHash string) (*domain.RefreshToken, error) {
+	var t domain.RefreshToken
+	var expires, created string
+	err := s.db.QueryRowContext(ctx, `
+SELECT id,user_id,token_hash,revoked,expires_at,created_at
+FROM refresh_tokens WHERE token_hash = ? AND revoked = 0 AND expires_at > ?`,
+		tokenHash, time.Now().UTC().Format(rfc)).
+		Scan(&t.ID, &t.UserID, &t.TokenHash, &t.Revoked, &expires, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	t.ExpiresAt, _ = time.Parse(rfc, expires)
+	t.CreatedAt, _ = time.Parse(rfc, created)
+	return &t, nil
+}
+
+func (s *Store) Revoke(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE refresh_tokens SET revoked = 1 WHERE id = ?`, id)
+	return err
+}
+
+func (s *Store) DeleteExpiredTokens(ctx context.Context) (int64, error) {
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM refresh_tokens WHERE expires_at < ? OR revoked = 1`,
 		time.Now().UTC().Format(rfc))
 	if err != nil {
 		return 0, err

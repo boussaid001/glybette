@@ -19,6 +19,14 @@ type UserRepository interface {
 	Count(ctx context.Context) (int64, error)
 }
 
+// RefreshRepository is the persistence port for refresh tokens.
+type RefreshRepository interface {
+	SaveToken(ctx context.Context, t *domain.RefreshToken) error
+	ValidByHash(ctx context.Context, tokenHash string) (*domain.RefreshToken, error)
+	Revoke(ctx context.Context, id string) error
+	DeleteExpiredTokens(ctx context.Context) (int64, error)
+}
+
 // OTPRepository is the persistence port for pending code challenges.
 type OTPRepository interface {
 	Save(ctx context.Context, c *domain.OTPChallenge) error

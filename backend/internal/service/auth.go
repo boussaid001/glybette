@@ -19,6 +19,8 @@ import (
 	"glybette.com/backend/internal/oauth"
 	"glybette.com/backend/internal/repository"
 	"glybette.com/backend/internal/token"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 var (
@@ -30,24 +32,36 @@ var (
 	ErrOAuthNotReady  = errors.New("oauth provider not configured")
 	ErrStateMismatch  = errors.New("oauth state mismatch")
 	ErrIdentityFailed = errors.New("could not verify identity")
+	ErrBadCredentials = errors.New("invalid email or password")
+	ErrSessionInvalid = errors.New("session expired, sign in again")
 )
 
+// Session is the token pair handed to the browser as HttpOnly cookies.
+type Session struct {
+	AccessToken  string
+	RefreshToken string
+	User         *domain.User
+}
+
 type AuthService struct {
-	cfg      *config.Config
-	users    repository.UserRepository
-	otps     repository.OTPRepository
-	mailer   mail.Mailer
-	issuer   token.Issuer
+	cfg       *config.Config
+	users     repository.UserRepository
+	otps      repository.OTPRepository
+	refreshes repository.RefreshRepository
+	mailer    mail.Mailer
+	issuer    token.Issuer
 }
 
 func NewAuthService(
 	cfg *config.Config,
 	users repository.UserRepository,
 	otps repository.OTPRepository,
+	refreshes repository.RefreshRepository,
 	mailer mail.Mailer,
 	issuer token.Issuer,
 ) *AuthService {
-	return &AuthService{cfg: cfg, users: users, otps: otps, mailer: mailer, issuer: issuer}
+	return &AuthService{cfg: cfg, users: users, otps: otps,
+		refreshes: refreshes, mailer: mailer, issuer: issuer}
 }
 
 func newID() string {
@@ -106,48 +120,37 @@ func (s *AuthService) RequestCode(ctx context.Context, email string) error {
 	return nil
 }
 
-// VerifyCode checks the submitted code and returns (token, user).
-func (s *AuthService) VerifyCode(ctx context.Context, email, code string) (string, *domain.User, error) {
+// VerifyCode checks the submitted code and returns a session pair.
+func (s *AuthService) VerifyCode(ctx context.Context, email, code string) (*Session, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	code = strings.TrimSpace(code)
 
 	challenge, err := s.otps.LatestByEmail(ctx, email)
 	if err != nil {
-		return "", nil, ErrCodeInvalid
+		return nil, ErrCodeInvalid
 	}
 	if time.Now().After(challenge.ExpiresAt) {
 		s.otps.Delete(ctx, challenge.ID)
-		return "", nil, ErrCodeExpired
+		return nil, ErrCodeExpired
 	}
 	if challenge.Attempts >= s.cfg.OTPMaxTries {
-		return "", nil, ErrTooManyTries
+		return nil, ErrTooManyTries
 	}
 
 	if challenge.CodeHash != s.hashCode(code) {
 		if _, err := s.otps.AddAttempt(ctx, challenge.ID); err == nil {
-			return "", nil, ErrCodeInvalid
+			return nil, ErrCodeInvalid
 		}
-		return "", nil, ErrCodeInvalid
+		return nil, ErrCodeInvalid
 	}
 
 	s.otps.Delete(ctx, challenge.ID)
 
-	role := domain.RoleUser
-	if s.cfg.IsAdmin(email) {
-		role = domain.RoleAdmin
-	}
-	user, err := s.users.Upsert(ctx, &domain.User{
-		ID:       newID(),
-		Email:    email,
-		Role:     role,
-		Provider: "email",
-	})
+	user, err := s.upsertFor(ctx, email, "", "email", "")
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-
-	tok, err := s.issuer.Mint(user)
-	return tok, user, err
+	return s.issuePair(ctx, user)
 }
 
 // OAuthBegin returns the provider's consent URL and a state nonce.
@@ -173,7 +176,7 @@ func (s *AuthService) OAuthBegin(name, callbackURI string) (string, string, erro
 }
 
 // OAuthComplete exchanges the callback code and returns (token, user).
-func (s *AuthService) OAuthComplete(ctx context.Context, name, code, callbackURI string) (string, *domain.User, error) {
+func (s *AuthService) OAuthComplete(ctx context.Context, name, code, callbackURI string) (*Session, error) {
 	var id, secret string
 	switch name {
 	case "google":
@@ -181,37 +184,23 @@ func (s *AuthService) OAuthComplete(ctx context.Context, name, code, callbackURI
 	case "github":
 		id, secret = s.cfg.GitHubID, s.cfg.GitHubSecret
 	default:
-		return "", nil, ErrOAuthNotReady
+		return nil, ErrOAuthNotReady
 	}
 	p, err := oauth.NewProvider(name, id, secret)
 	if err != nil {
-		return "", nil, ErrOAuthNotReady
+		return nil, ErrOAuthNotReady
 	}
 
 	profile, err := p.Exchange(ctx, code, callbackURI)
 	if err != nil {
-		return "", nil, ErrIdentityFailed
+		return nil, ErrIdentityFailed
 	}
 
-	email := strings.ToLower(profile.Email)
-	role := domain.RoleUser
-	if s.cfg.IsAdmin(email) {
-		role = domain.RoleAdmin
-	}
-	user, err := s.users.Upsert(ctx, &domain.User{
-		ID:         newID(),
-		Email:      email,
-		Name:       profile.Name,
-		Role:       role,
-		Provider:   name,
-		ProviderID: profile.ProviderID,
-	})
+	user, err := s.upsertFor(ctx, profile.Email, profile.Name, name, profile.ProviderID)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-
-	tok, err := s.issuer.Mint(user)
-	return tok, user, err
+	return s.issuePair(ctx, user)
 }
 
 // Me resolves the current user from claims.
@@ -230,4 +219,118 @@ func (s *AuthService) ListUsers(ctx context.Context, limit, offset int) ([]domai
 	}
 	total, err := s.users.Count(ctx)
 	return users, total, err
+}
+
+// upsertFor creates or refreshes the user for any sign-in path.
+func (s *AuthService) upsertFor(ctx context.Context, email, name, provider, providerID string) (*domain.User, error) {
+	email = strings.ToLower(email)
+	role := domain.RoleUser
+	if s.cfg.IsAdmin(email) {
+		role = domain.RoleAdmin
+	}
+	return s.users.Upsert(ctx, &domain.User{
+		ID:         newID(),
+		Email:      email,
+		Name:       name,
+		Role:       role,
+		Provider:   provider,
+		ProviderID: providerID,
+	})
+}
+
+// issuePair mints the access JWT and persists a fresh refresh token. The raw
+// token only ever leaves this function inside an HttpOnly cookie; the database
+// holds its SHA-256 so a leak cannot replay sessions.
+func (s *AuthService) issuePair(ctx context.Context, user *domain.User) (*Session, error) {
+	access, err := s.issuer.Mint(user)
+	if err != nil {
+		return nil, err
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return nil, err
+	}
+	refresh := hex.EncodeToString(raw)
+	sum := sha256.Sum256([]byte(refresh))
+	if err := s.refreshes.SaveToken(ctx, &domain.RefreshToken{
+		ID:        newID(),
+		UserID:    user.ID,
+		TokenHash: hex.EncodeToString(sum[:]),
+		ExpiresAt: time.Now().Add(s.cfg.RefreshTTL),
+		CreatedAt: time.Now(),
+	}); err != nil {
+		return nil, err
+	}
+	return &Session{AccessToken: access, RefreshToken: refresh, User: user}, nil
+}
+
+// PasswordLogin authenticates the seeded credential users (admin).
+func (s *AuthService) PasswordLogin(ctx context.Context, email, password string) (*Session, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	user, err := s.users.ByEmail(ctx, email)
+	if err != nil || user.PasswordHash == "" ||
+		bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) != nil {
+		return nil, ErrBadCredentials
+	}
+	return s.issuePair(ctx, user)
+}
+
+// Refresh rotates the pair: the presented refresh token is revoked and a new
+// pair is issued, so each refresh cookie is single-use.
+func (s *AuthService) Refresh(ctx context.Context, raw string) (*Session, error) {
+	if raw == "" {
+		return nil, ErrSessionInvalid
+	}
+	sum := sha256.Sum256([]byte(raw))
+	stored, err := s.refreshes.ValidByHash(ctx, hex.EncodeToString(sum[:]))
+	if err != nil {
+		return nil, ErrSessionInvalid
+	}
+	user, err := s.users.ByID(ctx, stored.UserID)
+	if err != nil {
+		return nil, ErrSessionInvalid
+	}
+	s.refreshes.Revoke(ctx, stored.ID)
+	return s.issuePair(ctx, user)
+}
+
+// Logout revokes the refresh token; the short-lived access token expires alone.
+func (s *AuthService) Logout(ctx context.Context, raw string) {
+	if raw == "" {
+		return
+	}
+	sum := sha256.Sum256([]byte(raw))
+	if stored, err := s.refreshes.ValidByHash(ctx, hex.EncodeToString(sum[:])); err == nil {
+		s.refreshes.Revoke(ctx, stored.ID)
+	}
+}
+
+// SeedAdmin provisions the credential admin from ADMIN_EMAIL/ADMIN_PASSWORD on
+// every boot; Upsert makes it idempotent.
+func (s *AuthService) SeedAdmin(ctx context.Context) error {
+	if s.cfg.AdminEmail == "" || s.cfg.AdminPass == "" {
+		return nil
+	}
+	if len(s.cfg.AdminPass) < 12 {
+		return errors.New("ADMIN_PASSWORD must be at least 12 characters")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(s.cfg.AdminPass), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	_, err = s.users.Upsert(ctx, &domain.User{
+		ID:           newID(),
+		Email:        s.cfg.AdminEmail,
+		Name:         "Admin",
+		Role:         domain.RoleAdmin,
+		Provider:     "password",
+		PasswordHash: string(hash),
+	})
+	return err
+}
+
+// SweepExpired drops dead refresh rows; meant for a periodic janitor.
+func (s *AuthService) SweepExpired(ctx context.Context) error {
+	_, err := s.refreshes.DeleteExpiredTokens(ctx)
+	return err
 }

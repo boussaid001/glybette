@@ -1,7 +1,7 @@
-// Thin API client for the Glybette backend. Same-origin in production
-// (nginx proxies /api/), Vite dev proxy locally.
+// Thin API client for the Glybette backend. Sessions live in HttpOnly
+// cookies set by the server — nothing token-shaped is readable from JS.
+// Same-origin in production (nginx proxies /api/), Vite dev proxy locally.
 const API = "/api/v1";
-const TOKEN_KEY = "glybette_token";
 
 export type SessionUser = {
   id: string;
@@ -11,13 +11,12 @@ export type SessionUser = {
   provider: string;
 };
 
-export type Session = { token: string; user: SessionUser };
-
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(API + path, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: body === undefined ? "{}" : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) {
@@ -31,39 +30,42 @@ export function requestCode(email: string) {
 }
 
 export function verifyCode(email: string, code: string) {
-  return post<Session>("/auth/otp/verify", { email, code });
+  return post<{ user: SessionUser }>("/auth/otp/verify", { email, code });
+}
+
+export function login(email: string, password: string) {
+  return post<{ user: SessionUser }>("/auth/login", { email, password });
 }
 
 export function oauthURL(provider: "google" | "github") {
   return `${API}/auth/oauth/${provider}`;
 }
 
-export async function me(token: string): Promise<SessionUser> {
-  const res = await fetch(`${API}/me`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function me(): Promise<SessionUser> {
+  const res = await fetch(`${API}/me`, { credentials: "include" });
   if (!res.ok) throw new Error("session invalid");
   const data = (await res.json()) as { user: SessionUser };
   return data.user;
 }
 
-export function saveSession(session: Session) {
-  localStorage.setItem(TOKEN_KEY, session.token);
-  localStorage.setItem("glybette_user", JSON.stringify(session.user));
+// refresh rotates the cookie pair — called when the access cookie lapses.
+export async function refresh(): Promise<SessionUser> {
+  const data = await post<{ user: SessionUser }>("/auth/refresh");
+  return data.user;
 }
 
-export function loadSession(): Session | null {
-  const token = localStorage.getItem(TOKEN_KEY);
-  const raw = localStorage.getItem("glybette_user");
-  if (!token || !raw) return null;
+export async function logout() {
+  await fetch(`${API}/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+}
+
+// meOrRefresh resolves the current user, rotating the pair once if needed.
+export async function meOrRefresh(): Promise<SessionUser> {
   try {
-    return { token, user: JSON.parse(raw) as SessionUser };
+    return await me();
   } catch {
-    return null;
+    return refresh();
   }
-}
-
-export function clearSession() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem("glybette_user");
 }

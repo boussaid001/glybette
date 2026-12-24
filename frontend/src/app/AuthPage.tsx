@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { oauthURL, requestCode, saveSession, verifyCode } from "./api";
+import { login, oauthURL, requestCode, verifyCode } from "./api";
 import "./auth.css";
 
 type AuthPageProps = {
@@ -14,6 +14,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
   const signup = mode === "signup";
   const navigate = useNavigate();
   const [step, setStep] = useState<"email" | "code">("email");
+  const [usePassword, setUsePassword] = useState(false);
+  const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(""));
   const [busy, setBusy] = useState(false);
@@ -26,22 +28,6 @@ export default function AuthPage({ mode }: AuthPageProps) {
       : "Sign in · Glybette";
   }, [signup]);
 
-  // OAuth callback lands here as /signin#token=...&role=...
-  useEffect(() => {
-    const fragment = new URLSearchParams(window.location.hash.slice(1));
-    const token = fragment.get("token");
-    if (!token) return;
-    saveSession({ token, user: {
-      id: "",
-      email: "",
-      name: "",
-      role: fragment.get("role") === "admin" ? "admin" : "user",
-      provider: fragment.get("provider") ?? "oauth",
-    } });
-    window.location.hash = "";
-    navigate("/app", { replace: true });
-  }, [navigate]);
-
   useEffect(() => {
     if (step === "code") inputs.current[0]?.focus();
   }, [step]);
@@ -51,6 +37,11 @@ export default function AuthPage({ mode }: AuthPageProps) {
     setBusy(true);
     setError("");
     try {
+      if (usePassword) {
+        await login(email, password);
+        navigate("/dashboard", { replace: true });
+        return;
+      }
       await requestCode(email);
       setDigits(Array(CODE_LENGTH).fill(""));
       setStep("code");
@@ -80,9 +71,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
     setBusy(true);
     setError("");
     try {
-      const session = await verifyCode(email, digits.join(""));
-      saveSession(session);
-      navigate("/app", { replace: true });
+      await verifyCode(email, digits.join(""));
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed");
       setBusy(false);
@@ -327,10 +317,45 @@ export default function AuthPage({ mode }: AuthPageProps) {
                     required
                   />
                 </div>
+                {usePassword && (
+                  <div className="lp-auth-field">
+                    <label htmlFor="auth-password">Password</label>
+                    <input
+                      id="auth-password"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                  </div>
+                )}
                 {error ? <p className="lp-auth-error">{error}</p> : null}
                 <button className="lp-auth-submit" type="submit" disabled={busy}>
-                  {busy ? "Sending code…" : "Email me a code"}
+                  {busy
+                    ? usePassword
+                      ? "Signing in…"
+                      : "Sending code…"
+                    : usePassword
+                      ? "Sign in"
+                      : "Email me a code"}
                 </button>
+                <p className="lp-auth-swap">
+                  <button
+                    className="lp-auth-resend"
+                    type="button"
+                    onClick={() => {
+                      setUsePassword(!usePassword);
+                      setError("");
+                    }}
+                  >
+                    {usePassword
+                      ? "Use an email code instead"
+                      : "Use a password instead"}
+                  </button>
+                </p>
               </form>
 
               <p className="lp-auth-swap">

@@ -22,7 +22,7 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, issuer token.Issue
 	r.Use(mw.Security())
 	r.Use(mw.CORS(cfg.CORSOrigins))
 
-	h := handlers.NewAuthHandler(auth)
+	h := handlers.NewAuthHandler(cfg, auth)
 
 	api := r.Group("/api/v1")
 	{
@@ -36,6 +36,9 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, issuer token.Issue
 		{
 			authRoutes.POST("/otp/request", h.RequestCode)
 			authRoutes.POST("/otp/verify", h.VerifyCode)
+			authRoutes.POST("/login", h.Login)
+			authRoutes.POST("/refresh", h.Refresh)
+			authRoutes.POST("/logout", h.Logout)
 			authRoutes.GET("/oauth/:provider", h.OAuthBegin)
 			authRoutes.GET("/oauth/:provider/callback", h.OAuthCallback)
 		}
