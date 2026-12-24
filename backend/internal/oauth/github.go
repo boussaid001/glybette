@@ -17,10 +17,11 @@ type github struct {
 func (g *github) Name() string { return "github" }
 
 func (g *github) AuthorizeURL(state, redirectURI string) string {
+	// GitHub Apps reject OAuth scopes — permissions live on the app
+	// registration, not the authorize request.
 	return query("https://github.com/login/oauth/authorize", url.Values{
 		"client_id":    {g.clientID},
 		"redirect_uri": {redirectURI},
-		"scope":        {"read:user user:email"},
 		"state":        {state},
 	})
 }
@@ -57,53 +58,7 @@ func (g *github) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 		return nil, fmt.Errorf("github token exchange failed: %s", tok.Error)
 	}
 
-	// Primary email endpoint — the profile email may be private.
-	req, err = http.NewRequestWithContext(ctx, http.MethodGet,
-		"https://api.github.com/user/emails", nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
-	req.Header.Set("Accept", "application/vnd.github+json")
-
-	res, err = http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("github emails failed: %s", res.Status)
-	}
-
-	var emails []struct {
-		Email    string `json:"email"`
-		Primary  bool   `json:"primary"`
-		Verified bool   `json:"verified"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&emails); err != nil {
-		return nil, err
-	}
-
-	email := ""
-	for _, e := range emails {
-		if e.Primary && e.Verified {
-			email = e.Email
-			break
-		}
-	}
-	if email == "" {
-		for _, e := range emails {
-			if e.Verified {
-				email = e.Email
-				break
-			}
-		}
-	}
-	if email == "" {
-		return nil, fmt.Errorf("github returned no verified email")
-	}
-
-	// Numeric id + display name for a stable ProviderID.
+	// Profile first — always available to GitHub App user tokens.
 	req, err = http.NewRequestWithContext(ctx, http.MethodGet,
 		"https://api.github.com/user", nil)
 	if err != nil {
@@ -117,11 +72,15 @@ func (g *github) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 		return nil, err
 	}
 	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("github user failed: %s", res.Status)
+	}
 
 	var u struct {
 		ID    int64  `json:"id"`
 		Name  string `json:"name"`
 		Login string `json:"login"`
+		Email string `json:"email"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&u); err != nil {
 		return nil, err
@@ -130,9 +89,58 @@ func (g *github) Exchange(ctx context.Context, code, redirectURI string) (*Profi
 	if name == "" {
 		name = u.Login
 	}
+	email := u.Email
+
+	// Upgrade to the verified primary email when the app holds the
+	// "Email addresses" permission — otherwise /user/emails is denied.
+	if email == "" {
+		email = g.primaryEmail(ctx, tok.AccessToken)
+	}
+	if email == "" {
+		return nil, fmt.Errorf("github returned no verified email")
+	}
 	return &Profile{
 		ProviderID: fmt.Sprintf("%d", u.ID),
 		Email:      email,
 		Name:       name,
 	}, nil
+}
+
+func (g *github) primaryEmail(ctx context.Context, token string) string {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		"https://api.github.com/user/emails", nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/vnd.github+json")
+
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return ""
+	}
+
+	var emails []struct {
+		Email    string `json:"email"`
+		Primary  bool   `json:"primary"`
+		Verified bool   `json:"verified"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&emails); err != nil {
+		return ""
+	}
+	for _, e := range emails {
+		if e.Primary && e.Verified {
+			return e.Email
+		}
+	}
+	for _, e := range emails {
+		if e.Verified {
+			return e.Email
+		}
+	}
+	return ""
 }
