@@ -440,10 +440,11 @@
 }
 .ap-aurora {
   position: absolute;
-  inset: -20% -12% 0;
+  inset: 0 -12% auto;
+  height: min(560px, 64vw);
   background:
-    radial-gradient(46% 78% at 50% 74%, rgba(215, 255, 63, 0.11), transparent 70%),
-    radial-gradient(30% 48% at 50% 88%, rgba(215, 255, 63, 0.07), transparent 75%);
+    radial-gradient(540px 250px at 50% 76%, rgba(215, 255, 63, 0.11), transparent 70%),
+    radial-gradient(320px 150px at 50% 90%, rgba(215, 255, 63, 0.07), transparent 75%);
   filter: blur(14px);
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 96%);
@@ -490,11 +491,13 @@
   );
 }
 .ap-root[data-theme="light"] .ap-aurora {
+  height: min(460px, 58vw);
+  inset: 0 -8% auto;
   background:
-    radial-gradient(62% 100% at 8% 15%, rgba(158, 232, 197, 0.85), transparent 72%),
-    radial-gradient(65% 115% at 50% 0%, rgba(197, 178, 250, 0.9), transparent 78%),
-    radial-gradient(62% 100% at 92% 15%, rgba(245, 186, 216, 0.85), transparent 72%),
-    radial-gradient(75% 75% at 55% 100%, rgba(133, 196, 250, 0.55), transparent 80%);
+    radial-gradient(50% 90% at 12% 8%, rgba(158, 232, 197, 0.8), transparent 72%),
+    radial-gradient(55% 105% at 50% -8%, rgba(197, 178, 250, 0.85), transparent 76%),
+    radial-gradient(50% 90% at 88% 8%, rgba(245, 186, 216, 0.8), transparent 72%),
+    radial-gradient(60% 60% at 50% 95%, rgba(133, 196, 250, 0.4), transparent 80%);
 }
 .ap-hero > :not(.ap-aurora) {
   position: relative;
@@ -698,7 +701,7 @@
   border-radius: var(--r-l);
   background: var(--bg-card);
   border: 1px solid var(--line);
-  color: rgba(23, 24, 33, 0.72);
+  color: var(--text-2);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 1px 3px rgba(14, 15, 20, 0.16);
