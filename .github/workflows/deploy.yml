@@ -48,8 +48,6 @@ jobs:
   deploy:
     name: Deploy to server
     needs: [build, backend]
-    name: Deploy to server
-    needs: build
     runs-on: ubuntu-latest
     steps:
       - name: Pull and restart containers
