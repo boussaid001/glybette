@@ -104,6 +104,21 @@ export function setPageBackground(
   return replacePage(doc, pageId, (p) => ({ ...p, background }));
 }
 
+/** Gradient overrides the flat fill when present; clearing restores it. */
+export function setPageGradient(
+  doc: PresentationDocument,
+  pageId: string,
+  gradient: { readonly from: string; readonly to: string; readonly angle: number } | undefined,
+): PresentationDocument {
+  return replacePage(doc, pageId, (p) => {
+    if (!gradient) {
+      const { backgroundGradient: _dropped, ...rest } = p;
+      return rest;
+    }
+    return { ...p, backgroundGradient: gradient };
+  });
+}
+
 // ---- elements ----
 
 export function addElement(

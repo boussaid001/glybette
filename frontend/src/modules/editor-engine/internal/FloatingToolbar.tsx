@@ -15,6 +15,7 @@ import type { AlignMode, Element, TextElement } from "@core/document";
 import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
 import { ColorSwatches } from "./ColorControl";
+import { FontPicker } from "./FontPicker";
 
 /**
  * The contextual pill floating above the current selection. Single-element
@@ -44,9 +45,10 @@ export function FloatingToolbar() {
   const top = Math.min(...els.map((e) => e.y));
   const sx = (left - camera.centerX) * camera.zoom + camera.viewportWidth / 2;
   const sy = (top - camera.centerY) * camera.zoom + camera.viewportHeight / 2;
+  // the toolbar is wide with font+text controls — keep it fully on screen
   const centerX = Math.min(
-    Math.max(sx + ((right - left) * camera.zoom) / 2, 200),
-    camera.viewportWidth - 200,
+    Math.max(sx + ((right - left) * camera.zoom) / 2, 340),
+    camera.viewportWidth - 340,
   );
   const topPx = Math.max(8, sy - 56);
 
@@ -324,6 +326,8 @@ function TextControls({
   };
   return (
     <>
+      <FontPicker el={el} patch={patch} />
+      <span className="ed-toolbar-sep" />
       <button type="button" className="ed-tbtn" onClick={() => bump(-4)} title="Decrease font size" aria-label="Decrease font size">
         <svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 8h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
       </button>
@@ -355,6 +359,22 @@ function TextControls({
       >
         U
       </button>
+      <button
+        type="button"
+        className={`ed-tbtn ed-tbtn-strike ${el.strikethrough ? "is-active" : ""}`}
+        onClick={() => patch({ strikethrough: !el.strikethrough } as Partial<Element>)}
+        title="Strikethrough" aria-label="Strikethrough" aria-pressed={Boolean(el.strikethrough)}
+      >
+        S
+      </button>
+      <button
+        type="button"
+        className={`ed-tbtn ed-tbtn-wide ${el.uppercase ? "is-active" : ""}`}
+        onClick={() => patch({ uppercase: !el.uppercase } as Partial<Element>)}
+        title="Uppercase" aria-label="Uppercase" aria-pressed={Boolean(el.uppercase)}
+      >
+        AA
+      </button>
       <button type="button" className="ed-tbtn" onClick={cycleAlign} title={`Align: ${el.align}`} aria-label="Cycle alignment">
         <svg viewBox="0 0 16 16" width="14" height="14">
           {el.align === "left" && <path d="M2.5 4h11M2.5 8h7M2.5 12h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />}
@@ -362,8 +382,120 @@ function TextControls({
           {el.align === "right" && <path d="M2.5 4h11M6.5 8h7M4.5 12h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />}
         </svg>
       </button>
+      <SpacingControl el={el} patch={patch} />
+      <EffectsMenu el={el} patch={patch} />
       <ColorSwatches current={el.color} onPick={(color) => patch({ color } as Partial<Element>)} />
       <span className="ed-toolbar-sep" />
     </>
+  );
+}
+
+/* ---- letter spacing + line height popover ---- */
+
+function SpacingControl({
+  el,
+  patch,
+}: {
+  el: TextElement;
+  patch: (p: Partial<Element>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  return (
+    <div className="ed-tmenuwrap" ref={ref}>
+      <button type="button" className="ed-tbtn" onClick={() => setOpen((v) => !v)} title="Spacing" aria-label="Spacing" aria-expanded={open}>
+        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2.5 4v8M13.5 4v8M2.5 8h11M6 5.5 4.5 8 6 10.5M10 5.5 11.5 8 10 10.5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {open && (
+        <div className="ed-tmenu ed-spacingmenu" role="menu">
+          <label className="ed-spacing-row">
+            <span>Letter spacing</span>
+            <input
+              type="range" min={-2} max={20} step={0.5}
+              value={el.letterSpacing ?? 0}
+              onChange={(e) => patch({ letterSpacing: Number(e.target.value) } as Partial<Element>)}
+              aria-label="Letter spacing"
+            />
+            <em>{(el.letterSpacing ?? 0).toFixed(1)}</em>
+          </label>
+          <label className="ed-spacing-row">
+            <span>Line height</span>
+            <input
+              type="range" min={0.8} max={2.5} step={0.05}
+              value={el.lineHeight}
+              onChange={(e) => patch({ lineHeight: Number(e.target.value) } as Partial<Element>)}
+              aria-label="Line height"
+            />
+            <em>{el.lineHeight.toFixed(2)}</em>
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---- text effects dropdown ---- */
+
+const EFFECTS: { type: NonNullable<TextElement["effect"]>["type"]; label: string; sample: string }[] = [
+  { type: "none", label: "None", sample: "Aa" },
+  { type: "shadow", label: "Shadow", sample: "Aa" },
+  { type: "lift", label: "Lift", sample: "Aa" },
+  { type: "outline", label: "Outline", sample: "Aa" },
+  { type: "hollow", label: "Hollow", sample: "Aa" },
+  { type: "background", label: "Background", sample: "Aa" },
+];
+
+function EffectsMenu({
+  el,
+  patch,
+}: {
+  el: TextElement;
+  patch: (p: Partial<Element>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const current = el.effect?.type ?? "none";
+  return (
+    <div className="ed-tmenuwrap" ref={ref}>
+      <button type="button" className="ed-tbtn ed-tbtn-wide" onClick={() => setOpen((v) => !v)} title="Text effects" aria-label="Text effects" aria-expanded={open}>
+        Effects
+      </button>
+      {open && (
+        <div className="ed-tmenu ed-effectsmenu" role="menu">
+          {EFFECTS.map((fx) => (
+            <button
+              key={fx.type}
+              type="button"
+              className={current === fx.type ? "is-current" : ""}
+              onClick={() => {
+                patch({
+                  effect: fx.type === "none" ? undefined : { type: fx.type },
+                } as Partial<Element>);
+                setOpen(false);
+              }}
+            >
+              <span className={`ed-fx-sample ed-fx-${fx.type}`}>{fx.sample}</span>
+              {fx.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

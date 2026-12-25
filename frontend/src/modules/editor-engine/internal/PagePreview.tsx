@@ -65,5 +65,19 @@ function BackgroundRect({
   docWidth: number;
   docHeight: number;
 }) {
+  if (page.backgroundGradient) {
+    const rad = (page.backgroundGradient.angle * Math.PI) / 180;
+    return (
+      <Rect
+        x={0}
+        y={0}
+        width={docWidth}
+        height={docHeight}
+        fillLinearGradientStartPoint={{ x: 0, y: 0 }}
+        fillLinearGradientEndPoint={{ x: Math.cos(rad) * docWidth, y: Math.sin(rad) * docHeight }}
+        fillLinearGradientColorStops={[0, page.backgroundGradient.from, 1, page.backgroundGradient.to]}
+      />
+    );
+  }
   return <Rect x={0} y={0} width={docWidth} height={docHeight} fill={page.background} />;
 }

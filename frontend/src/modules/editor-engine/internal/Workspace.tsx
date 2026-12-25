@@ -31,6 +31,8 @@ import { GridView } from "./GridView";
 import { TimerWidget } from "./TimerWidget";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { ShareDialog } from "./ShareDialog";
+import { useFontLoader } from "./useFontLoader";
+import { BackgroundChip } from "./BackgroundChip";
 
 /**
  * The full editor workspace — topbar, sidebar, canvas, filmstrip. Owns the
@@ -57,6 +59,7 @@ export function EditorWorkspace({
 }) {
   const doc = useDocumentStore((s) => s.doc);
   const revision = useDocumentStore((s) => s.revision);
+  useFontLoader();
   const [editing, setEditing] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; elementId: string | null } | null>(null);
@@ -412,6 +415,7 @@ export function EditorWorkspace({
             onContextMenu={(x, y, elementId) => setMenu({ x, y, elementId })}
           />
           <FloatingToolbar />
+          <BackgroundChip />
           {editingElement && editingElement.type === "text" && (
             <TextEditorOverlay
               element={editingElement}
