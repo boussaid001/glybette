@@ -43,6 +43,8 @@ func main() {
 	auth := service.NewAuthService(cfg, store, store, store, mailer, issuer)
 	docs := service.NewDocumentService(store)
 	brandKits := service.NewBrandKitService(store)
+	versions := service.NewVersionService(store, store)
+	comments := service.NewCommentService(store, store)
 	uploads, err := service.NewUploadService(store, cfg.UploadDir)
 	if err != nil {
 		log.Fatalf("uploads: %v", err)
@@ -55,7 +57,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           transporthttp.NewRouter(cfg, auth, docs, uploads, brandKits, issuer),
+		Handler:           transporthttp.NewRouter(cfg, auth, docs, uploads, brandKits, versions, comments, issuer),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		// Must outlive the slowest handler — SMTP send deadlines total ~35s.

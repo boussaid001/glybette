@@ -13,7 +13,7 @@ import (
 	mw "glybette.com/backend/internal/transport/http/middleware"
 )
 
-func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, brandKits *service.BrandKitService, issuer token.Issuer) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, brandKits *service.BrandKitService, versions *service.VersionService, comments *service.CommentService, issuer token.Issuer) *gin.Engine {
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -23,9 +23,11 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 	r.Use(mw.CORS(cfg.CORSOrigins))
 
 	h := handlers.NewAuthHandler(cfg, auth)
-	dh := handlers.NewDocumentHandler(docs)
+	dh := handlers.NewDocumentHandler(docs, versions)
 	uh := handlers.NewUploadHandler(uploads)
 	bh := handlers.NewBrandKitHandler(brandKits)
+	vh := handlers.NewVersionHandler(versions, docs)
+	ch := handlers.NewCommentHandler(comments)
 
 	api := r.Group("/api/v1")
 	{
@@ -71,6 +73,13 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			authed.DELETE("/documents/:id", dh.Delete)
 			authed.PUT("/documents/:id/share", dh.Share)
 
+			authed.GET("/documents/:id/versions", vh.List)
+			authed.POST("/documents/:id/versions", vh.Milestone)
+			authed.GET("/documents/:id/versions/:versionId/restore", vh.Restore)
+			authed.GET("/documents/:id/comments", ch.List)
+			authed.POST("/documents/:id/comments", ch.Add)
+			authed.PUT("/documents/:id/comments/:commentId", ch.Resolve)
+			authed.DELETE("/documents/:id/comments/:commentId", ch.Delete)
 			authed.GET("/brand-kit", bh.Get)
 			authed.PUT("/brand-kit", bh.Put)
 			authed.POST("/uploads", uh.Upload)

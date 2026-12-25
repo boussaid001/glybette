@@ -13,11 +13,12 @@ import (
 )
 
 type DocumentHandler struct {
-	svc *service.DocumentService
+	svc      *service.DocumentService
+	versions *service.VersionService
 }
 
-func NewDocumentHandler(svc *service.DocumentService) *DocumentHandler {
-	return &DocumentHandler{svc: svc}
+func NewDocumentHandler(svc *service.DocumentService, versions *service.VersionService) *DocumentHandler {
+	return &DocumentHandler{svc: svc, versions: versions}
 }
 
 type documentDTO struct {
@@ -128,6 +129,11 @@ func (h *DocumentHandler) Update(c *gin.Context) {
 	if err != nil {
 		documentError(c, err)
 		return
+	}
+	// best-effort snapshot — rate-limited inside the service; a snapshot
+	// failure must never fail the save itself
+	if h.versions != nil {
+		_ = h.versions.SnapshotIfDue(c.Request.Context(), d.ID, body.Data)
 	}
 	c.JSON(http.StatusOK, gin.H{"document": documentDTOFrom(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.ShareToken, d.CreatedAt, d.UpdatedAt)})
 }

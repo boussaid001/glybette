@@ -98,6 +98,28 @@ CREATE TABLE IF NOT EXISTS uploads (
 );
 CREATE INDEX IF NOT EXISTS idx_uploads_owner ON uploads(owner_id, created_at);
 
+CREATE TABLE IF NOT EXISTS document_versions (
+  id          TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL REFERENCES documents(id),
+  data        TEXT NOT NULL DEFAULT '',
+  label       TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_versions_doc ON document_versions(document_id, created_at);
+
+CREATE TABLE IF NOT EXISTS comments (
+  id          TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL REFERENCES documents(id),
+  page_id     TEXT NOT NULL DEFAULT '',
+  author_id   TEXT NOT NULL REFERENCES users(id),
+  body        TEXT NOT NULL DEFAULT '',
+  x           REAL NOT NULL DEFAULT 0,
+  y           REAL NOT NULL DEFAULT 0,
+  resolved    INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_comments_doc ON comments(document_id, resolved, created_at);
+
 CREATE TABLE IF NOT EXISTS brand_kits (
   user_id      TEXT PRIMARY KEY REFERENCES users(id),
   colors       TEXT NOT NULL DEFAULT '[]',
@@ -518,4 +540,153 @@ ON CONFLICT(user_id) DO UPDATE SET
   updated_at = excluded.updated_at`,
 		kit.UserID, string(colors), kit.DisplayFont, kit.BodyFont, string(logos), now)
 	return err
+}
+
+func scanVersion(row *sql.Row) (*domain.DocumentVersion, error) {
+	var v domain.DocumentVersion
+	var created string
+	err := row.Scan(&v.ID, &v.DocumentID, &v.Data, &v.Label, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	v.CreatedAt, _ = time.Parse(rfc, created)
+	return &v, nil
+}
+
+func (s *Store) CreateVersion(ctx context.Context, v *domain.DocumentVersion) error {
+	now := time.Now().UTC().Format(rfc)
+	v.CreatedAt, _ = time.Parse(rfc, now)
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO document_versions (id,document_id,data,label,created_at) VALUES (?,?,?,?,?)`,
+		v.ID, v.DocumentID, v.Data, v.Label, now)
+	return err
+}
+
+func (s *Store) VersionsByDocument(ctx context.Context, documentID string, limit int) ([]domain.DocumentVersion, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id,document_id,data,label,created_at FROM document_versions
+		 WHERE document_id = ? ORDER BY created_at DESC LIMIT ?`, documentID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.DocumentVersion
+	for rows.Next() {
+		var v domain.DocumentVersion
+		var created string
+		if err := rows.Scan(&v.ID, &v.DocumentID, &v.Data, &v.Label, &created); err != nil {
+			return nil, err
+		}
+		v.CreatedAt, _ = time.Parse(rfc, created)
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) VersionByID(ctx context.Context, id string) (*domain.DocumentVersion, error) {
+	return scanVersion(s.db.QueryRowContext(ctx,
+		`SELECT id,document_id,data,label,created_at FROM document_versions WHERE id = ?`, id))
+}
+
+func (s *Store) LatestVersionTime(ctx context.Context, documentID string) (string, error) {
+	var latest string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT created_at FROM document_versions WHERE document_id = ?
+		 ORDER BY created_at DESC LIMIT 1`, documentID).Scan(&latest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return latest, err
+}
+
+func (s *Store) PruneVersions(ctx context.Context, documentID string, keep int) error {
+	_, err := s.db.ExecContext(ctx,
+		`DELETE FROM document_versions WHERE document_id = ? AND id NOT IN (
+		   SELECT id FROM document_versions WHERE document_id = ?
+		   ORDER BY created_at DESC LIMIT ?)`, documentID, documentID, keep)
+	return err
+}
+
+func scanComment(row interface {
+	Scan(...any) error
+}) (*domain.Comment, error) {
+	var c domain.Comment
+	var created string
+	var resolved int
+	err := row.Scan(&c.ID, &c.DocumentID, &c.PageID, &c.AuthorID, &c.AuthorName,
+		&c.Body, &c.X, &c.Y, &resolved, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	c.Resolved = resolved != 0
+	c.CreatedAt, _ = time.Parse(rfc, created)
+	return &c, nil
+}
+
+const commentCols = `c.id,c.document_id,c.page_id,c.author_id,COALESCE(u.name,''),c.body,c.x,c.y,c.resolved,c.created_at`
+
+func (s *Store) CreateComment(ctx context.Context, c *domain.Comment) error {
+	now := time.Now().UTC().Format(rfc)
+	c.CreatedAt, _ = time.Parse(rfc, now)
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO comments (id,document_id,page_id,author_id,body,x,y,resolved,created_at)
+		 VALUES (?,?,?,?,?,?,?,0,?)`,
+		c.ID, c.DocumentID, c.PageID, c.AuthorID, c.Body, c.X, c.Y, now)
+	return err
+}
+
+func (s *Store) CommentsByDocument(ctx context.Context, documentID string) ([]domain.Comment, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+commentCols+` FROM comments c LEFT JOIN users u ON u.id = c.author_id
+		 WHERE c.document_id = ? ORDER BY c.created_at ASC`, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Comment
+	for rows.Next() {
+		cm, err := scanComment(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *cm)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CommentByID(ctx context.Context, id string) (*domain.Comment, error) {
+	return scanComment(s.db.QueryRowContext(ctx,
+		`SELECT `+commentCols+` FROM comments c LEFT JOIN users u ON u.id = c.author_id WHERE c.id = ?`, id))
+}
+
+func (s *Store) SetCommentResolved(ctx context.Context, id string, resolved bool) error {
+	val := 0
+	if resolved {
+		val = 1
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE comments SET resolved = ? WHERE id = ?`, val, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) DeleteComment(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM comments WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
 }

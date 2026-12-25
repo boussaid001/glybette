@@ -38,6 +38,12 @@ import type { UploadsApi } from "./UploadsPanel";
 import type { BrandPanel } from "./BrandPanel";
 import type { ProjectsApi } from "./ProjectsPanel";
 import type { ComponentProps } from "react";
+import { CommentsOverlay } from "./CommentsOverlay";
+import { CommentsPanel } from "./CommentsPanel";
+import { VersionHistoryPanel } from "./VersionHistoryPanel";
+import { useCommentsStore } from "./commentsStore";
+import type { CommentsApi, VersionsApi } from "./commentsTypes";
+import { parsePayload } from "@core/document";
 import { ExportDialog } from "./ExportDialog";
 import type { ExportOptions } from "./ExportDialog";
 import { exportPptx } from "./exportPptx";
@@ -63,6 +69,8 @@ export function EditorWorkspace({
   brandApi,
   projectsApi,
   currentDocumentId = null,
+  commentsApi,
+  versionsApi,
 }: {
   persist: (title: string, data: string) => Promise<void>;
   onExit: () => void;
@@ -75,6 +83,8 @@ export function EditorWorkspace({
   brandApi: ComponentProps<typeof BrandPanel>["api"];
   projectsApi: ProjectsApi;
   currentDocumentId?: string | null;
+  commentsApi: CommentsApi;
+  versionsApi: VersionsApi;
 }) {
   const doc = useDocumentStore((s) => s.doc);
   const revision = useDocumentStore((s) => s.revision);
@@ -92,6 +102,10 @@ export function EditorWorkspace({
   const [exportPageIndex, setExportPageIndex] = useState<number | null>(null);
   const [exportElement, setExportElement] = useState<DocElement | null>(null);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const commentsPanelOpen = useCommentsStore((s) => s.panelOpen);
+  const commentPlacing = useCommentsStore((s) => s.placing);
+  const commentDraftPin = useCommentsStore((s) => s.draftPin);
   const [videoPageIndex, setVideoPageIndex] = useState<number | null>(null);
   const [videoProgress, setVideoProgress] = useState<string | null>(null);
   const exportStage = useRef<Konva.Stage | null>(null);
@@ -240,6 +254,19 @@ export function EditorWorkspace({
         return;
       }
 
+      // comment mode is global — it must work with or without a selection
+      if ((key === "c") && !mod) {
+        e.preventDefault();
+        const cs = useCommentsStore.getState();
+        cs.setPlacing(!cs.placing);
+        cs.setPanelOpen(true);
+        return;
+      }
+      if (e.key === "Escape" && useCommentsStore.getState().placing) {
+        useCommentsStore.getState().setPlacing(false);
+        return;
+      }
+
       if (!selectedIds.length) return;
 
       if (e.key === "Delete" || e.key === "Backspace") {
@@ -287,6 +314,13 @@ export function EditorWorkspace({
       document.removeEventListener("keydown", onHelpKey);
     };
   }, []);
+
+  // comments load once the document identity is known
+  useEffect(() => {
+    if (!doc || !currentDocumentId) return;
+    void useCommentsStore.getState().load(commentsApi, currentDocumentId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id, currentDocumentId]);
 
   // ---- export rasterizer: hidden PagePreview, stage.toDataURL at full res ----
   const capturePage = useCallback(
@@ -550,6 +584,16 @@ export function EditorWorkspace({
           void document.documentElement.requestFullscreen?.().catch(() => undefined);
         }}
         onOpenExport={() => setExportDialogOpen(true)}
+        onShowVersions={() => setVersionsOpen(true)}
+        onMilestone={() => {
+          if (currentDocumentId) {
+            void versionsApi.milestone(currentDocumentId, "").then(() => setVersionsOpen(true));
+          }
+        }}
+        onToggleComments={() => {
+          const cs = useCommentsStore.getState();
+          cs.setPanelOpen(!cs.panelOpen);
+        }}
         onShare={() => setShareOpen(true)}
         onDelete={onDelete}
         onDuplicate={onDuplicate}
@@ -674,6 +718,46 @@ export function EditorWorkspace({
           onExport={(opts) => void runExport(opts)}
           onPrint={() => void printDeck()}
           onClose={() => setExportDialogOpen(false)}
+        />
+      )}
+      {doc && currentDocumentId && (
+        <CommentsOverlay api={commentsApi} documentId={currentDocumentId} />
+      )}
+      {commentPlacing && !commentDraftPin && (
+        <div
+          className="ed-comment-dropzone"
+          role="presentation"
+          aria-label="Click to place comment"
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const cam = useCameraStore.getState().camera;
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+            const x = (sx - cam.viewportWidth / 2) / cam.zoom + cam.centerX;
+            const y = (sy - cam.viewportHeight / 2) / cam.zoom + cam.centerY;
+            useCommentsStore.getState().setDraftPin({ x, y });
+          }}
+        />
+      )}
+      {commentsPanelOpen && currentDocumentId && (
+        <CommentsPanel
+          api={commentsApi}
+          documentId={currentDocumentId}
+          onClose={() => useCommentsStore.getState().setPanelOpen(false)}
+        />
+      )}
+      {versionsOpen && currentDocumentId && doc && (
+        <VersionHistoryPanel
+          api={versionsApi}
+          documentId={currentDocumentId}
+          onClose={() => setVersionsOpen(false)}
+          onRestored={(data) => {
+            const current = useDocumentStore.getState().doc;
+            if (!current) return;
+            const restored = parsePayload(current.id, current.title, data);
+            useDocumentStore.getState().load(restored);
+            setVersionsOpen(false);
+          }}
         />
       )}
       {shareOpen && (

@@ -18,10 +18,14 @@ export function FileMenu({
   onDelete,
   onDuplicate,
   onShowShortcuts,
+  onShowVersions,
+  onMilestone,
 }: {
   onDelete: () => void;
   onDuplicate: () => void;
   onShowShortcuts: () => void;
+  onShowVersions: () => void;
+  onMilestone: () => void;
 }) {
   const doc = useDocumentStore((s) => s.doc);
   const mutate = useDocumentStore((s) => s.mutate);
@@ -69,6 +73,14 @@ export function FileMenu({
                 <svg viewBox="0 0 14 14" width="13" height="13"><path d="M2 5V2h3M12 9v3H9M2 2l4 4M12 12l-4-4" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 Resize…
                 <span className="ed-filemenu-hint">{doc.width} × {doc.height}</span>
+              </button>
+              <button type="button" onClick={() => { setOpen(false); onShowVersions(); }}>
+                <svg viewBox="0 0 14 14" width="13" height="13"><circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.3" fill="none" /><path d="M7 4.5V7l2 1.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
+                Version history
+              </button>
+              <button type="button" onClick={() => { setOpen(false); onMilestone(); }}>
+                <svg viewBox="0 0 14 14" width="13" height="13"><path d="M3 2v10M3 2.5h7l-2 2.5 2 2.5H3" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                Save milestone
               </button>
               <button type="button" onClick={() => { setOpen(false); onShowShortcuts(); }}>
                 <svg viewBox="0 0 14 14" width="13" height="13"><path d="M2 4.5h10M2 7h10M2 9.5h6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>

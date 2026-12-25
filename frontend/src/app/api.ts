@@ -218,3 +218,53 @@ export async function putBrandKit(kit: BrandKit): Promise<BrandKit> {
   const res = await request<{ brandKit: BrandKit }>("PUT", "/brand-kit", kit);
   return res.brandKit;
 }
+
+export type VersionMeta = {
+  id: string;
+  label: string;
+  createdAt: string;
+  pages: number;
+};
+
+export async function listVersions(documentId: string): Promise<VersionMeta[]> {
+  const res = await request<{ versions: VersionMeta[] }>("GET", `/documents/${documentId}/versions`);
+  return res.versions;
+}
+
+export function milestoneVersion(documentId: string, label: string) {
+  return request("POST", `/documents/${documentId}/versions`, { label });
+}
+
+export async function restoreVersion(documentId: string, versionId: string): Promise<string> {
+  const res = await request<{ data: string }>("GET", `/documents/${documentId}/versions/${versionId}/restore`);
+  return res.data;
+}
+
+export type CommentItem = {
+  id: string;
+  pageId: string;
+  authorName: string;
+  body: string;
+  x: number;
+  y: number;
+  resolved: boolean;
+  createdAt: string;
+};
+
+export async function listComments(documentId: string): Promise<CommentItem[]> {
+  const res = await request<{ comments: CommentItem[] }>("GET", `/documents/${documentId}/comments`);
+  return res.comments;
+}
+
+export async function addComment(documentId: string, body: { pageId: string; body: string; x: number; y: number }): Promise<CommentItem> {
+  const res = await request<{ comment: CommentItem }>("POST", `/documents/${documentId}/comments`, body);
+  return res.comment;
+}
+
+export function resolveComment(documentId: string, commentId: string, resolved: boolean) {
+  return request("PUT", `/documents/${documentId}/comments/${commentId}`, { resolved });
+}
+
+export function deleteComment(documentId: string, commentId: string) {
+  return request("DELETE", `/documents/${documentId}/comments/${commentId}`);
+}

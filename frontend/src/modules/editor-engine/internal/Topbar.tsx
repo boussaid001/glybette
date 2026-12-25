@@ -19,6 +19,9 @@ export function Topbar({
   onPresent,
   onPresentFullscreen,
   onOpenExport,
+  onShowVersions,
+  onMilestone,
+  onToggleComments,
   onShare,
   onDelete,
   onDuplicate,
@@ -28,6 +31,9 @@ export function Topbar({
   onPresent: () => void;
   onPresentFullscreen: () => void;
   onOpenExport: () => void;
+  onShowVersions: () => void;
+  onMilestone: () => void;
+  onToggleComments: () => void;
   onShare: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
@@ -61,7 +67,8 @@ export function Topbar({
         <button className="ed-iconbtn" type="button" onClick={onExit} aria-label="Back to dashboard" title="Back to dashboard">
           <svg viewBox="0 0 16 16" width="16" height="16"><path d="M10 3 5 8l5 5" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <FileMenu onDelete={onDelete} onDuplicate={onDuplicate} onShowShortcuts={onShowShortcuts} />
+        <FileMenu onDelete={onDelete} onDuplicate={onDuplicate} onShowShortcuts={onShowShortcuts} onShowVersions={onShowVersions}
+          onMilestone={onMilestone} />
         <span className="ed-sep" />
         <button className="ed-iconbtn" type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
           <svg viewBox="0 0 16 16" width="15" height="15"><path d="M3 7h7a3.5 3.5 0 0 1 0 7H7M3 7l3-3M3 7l3 3" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -119,6 +126,15 @@ export function Topbar({
             </div>
           )}
         </div>
+        <button
+          className="ed-btn ed-btn-ghost"
+          type="button"
+          onClick={onToggleComments}
+          title="Comments (C)"
+          aria-label="Comments"
+        >
+          <svg viewBox="0 0 16 16" width="13" height="13"><path d="M2.5 3.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-3.5 3v-3h-1a2 2 0 0 1-2-2v-3Z" stroke="currentColor" fill="none" strokeWidth="1.3" strokeLinejoin="round" transform="translate(0.5 0.5)" /></svg>
+        </button>
         <button className="ed-btn ed-btn-primary" type="button" onClick={onOpenExport}>
           Export
         </button>

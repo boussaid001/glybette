@@ -47,6 +47,24 @@ type DocumentRepository interface {
 	SetShareToken(ctx context.Context, id, token string) error
 }
 
+// VersionRepository is the persistence port for document snapshots.
+type VersionRepository interface {
+	CreateVersion(ctx context.Context, v *domain.DocumentVersion) error
+	VersionsByDocument(ctx context.Context, documentID string, limit int) ([]domain.DocumentVersion, error)
+	VersionByID(ctx context.Context, id string) (*domain.DocumentVersion, error)
+	LatestVersionTime(ctx context.Context, documentID string) (string, error)
+	PruneVersions(ctx context.Context, documentID string, keep int) error
+}
+
+// CommentRepository is the persistence port for page comments.
+type CommentRepository interface {
+	CreateComment(ctx context.Context, c *domain.Comment) error
+	CommentsByDocument(ctx context.Context, documentID string) ([]domain.Comment, error)
+	SetCommentResolved(ctx context.Context, id string, resolved bool) error
+	DeleteComment(ctx context.Context, id string) error
+	CommentByID(ctx context.Context, id string) (*domain.Comment, error)
+}
+
 // BrandKitRepository is the persistence port for per-user brand kits.
 type BrandKitRepository interface {
 	BrandKitByUser(ctx context.Context, userID string) (*domain.BrandKit, error)
