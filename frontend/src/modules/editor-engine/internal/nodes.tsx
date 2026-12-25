@@ -61,7 +61,6 @@ function Shell<E extends Element>({
   onDblClick,
   nodeRef,
   children,
-  hitPlate = false,
   finishTransform: customFinish,
 }: NodeProps<E> & {
   children: React.ReactNode;
@@ -99,7 +98,7 @@ function Shell<E extends Element>({
       onTransformEnd={(e) => (customFinish ?? finishTransform)(e.target, onChange)}
     >
       {/* transparent hit plate for sparse content (icons, lines) */}
-      {hitPlate && <Rect width={element.width} height={element.height} fill="rgba(0,0,0,0.001)" />}
+      <Rect width={element.width} height={element.height} fill="rgba(0,0,0,0.001)" />
       <Group
         scaleX={element.flipX ? -1 : 1}
         scaleY={element.flipY ? -1 : 1}
