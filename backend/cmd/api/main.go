@@ -58,6 +58,8 @@ func main() {
 		}
 		return access
 	}
+	comments.AccessOf = docs.AccessOf
+	versions.AccessOf = docs.AccessOf
 	userNameOf := func(userID string) string {
 		u, err := store.ByID(context.Background(), userID)
 		if err != nil || u == nil {

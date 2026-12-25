@@ -15,6 +15,8 @@ import (
 type VersionService struct {
 	repo repository.VersionRepository
 	docs repository.DocumentRepository
+	// AccessOf extends read access to collaborators; restore stays owner-only.
+	AccessOf func(ctx context.Context, docID, userID string) string
 }
 
 func NewVersionService(repo repository.VersionRepository, docs repository.DocumentRepository) *VersionService {
@@ -62,7 +64,7 @@ func (s *VersionService) List(ctx context.Context, ownerID, documentID string) (
 	if err != nil {
 		return nil, err
 	}
-	if doc.OwnerID != ownerID {
+	if doc.OwnerID != ownerID && (s.AccessOf == nil || s.AccessOf(ctx, documentID, ownerID) == "") {
 		return nil, ErrVersionForbidden
 	}
 	return s.repo.VersionsByDocument(ctx, documentID, 40)

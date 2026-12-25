@@ -29,6 +29,9 @@ interface DocumentStoreState {
   history: History;
   saveState: SaveState;
   revision: number;
+  /** False in viewer-role collaboration — every mutation path no-ops. */
+  editable: boolean;
+  setEditable: (editable: boolean) => void;
 
   load: (doc: PresentationDocument) => void;
   unload: () => void;
@@ -55,6 +58,8 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
   history: createHistory(),
   saveState: "saved",
   revision: 0,
+  editable: true,
+  setEditable: (editable) => set({ editable }),
 
   load: (doc) =>
     set({
@@ -64,6 +69,7 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
       history: createHistory(),
       saveState: "saved",
       revision: 0,
+      editable: true,
     }),
 
   unload: () =>
@@ -77,8 +83,8 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
     }),
 
   mutate: (fn) => {
-    const { doc, history, revision } = get();
-    if (!doc) return;
+    const { doc, history, revision, editable } = get();
+    if (!doc || !editable) return;
     const next = fn(doc);
     if (next === doc) return;
     set({
@@ -90,8 +96,8 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
   },
 
   undo: () => {
-    const { doc, history, revision } = get();
-    if (!doc || !canUndo(history)) return;
+    const { doc, history, revision, editable } = get();
+    if (!doc || !editable || !canUndo(history)) return;
     const result = undoHistory(history, doc);
     if (!result) return;
     set({
@@ -104,8 +110,8 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
   },
 
   redo: () => {
-    const { doc, history, revision } = get();
-    if (!doc || !canRedo(history)) return;
+    const { doc, history, revision, editable } = get();
+    if (!doc || !editable || !canRedo(history)) return;
     const result = redoHistory(history, doc);
     if (!result) return;
     set({
@@ -147,4 +153,9 @@ export function useCanUndo(): boolean {
 
 export function useCanRedo(): boolean {
   return useDocumentStore((s) => canRedo(s.history));
+}
+
+// Dev/test hook — lets E2E harnesses assert on document state, invisible in prod.
+if (import.meta.env.DEV && typeof window !== "undefined") {
+  (window as unknown as { __docStore: typeof useDocumentStore }).__docStore = useDocumentStore;
 }

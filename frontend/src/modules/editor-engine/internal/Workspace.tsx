@@ -31,6 +31,7 @@ import { GridView } from "./GridView";
 import { TimerWidget } from "./TimerWidget";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { ShareDialog } from "./ShareDialog";
+import type { CollabShareApi } from "./ShareDialog";
 import { useFontLoader } from "./useFontLoader";
 import { BackgroundChip } from "./BackgroundChip";
 import { CropDialog } from "./CropDialog";
@@ -50,6 +51,9 @@ import { exportPptx } from "./exportPptx";
 import { recordVideo } from "./exportVideo";
 import { pageToSvg } from "@core/export/svg";
 import { VideoCapture } from "./VideoCapture";
+import { CollabClient, setActiveCollabClient, broadcastPresence } from "./collabClient";
+import { useCollabStore, selectCanEdit } from "./collabStore";
+import { PresenceOverlay } from "./PresenceOverlay";
 
 /**
  * The full editor workspace — topbar, sidebar, canvas, filmstrip. Owns the
@@ -71,6 +75,7 @@ export function EditorWorkspace({
   currentDocumentId = null,
   commentsApi,
   versionsApi,
+  collabShareApi,
 }: {
   persist: (title: string, data: string) => Promise<void>;
   onExit: () => void;
@@ -85,11 +90,41 @@ export function EditorWorkspace({
   currentDocumentId?: string | null;
   commentsApi: CommentsApi;
   versionsApi: VersionsApi;
+  collabShareApi?: CollabShareApi | undefined;
 }) {
   const doc = useDocumentStore((s) => s.doc);
   const revision = useDocumentStore((s) => s.revision);
   const cropElementId = useDocumentStore((s) => s.cropElementId);
   useFontLoader();
+  const collabRole = useCollabStore((s) => s.role);
+  const collabPeers = useCollabStore((s) => s.peers);
+  const collabConnected = useCollabStore((s) => s.connected);
+
+  // ---- multiplayer session: connect when the document identity is known ----
+  useEffect(() => {
+    if (!currentDocumentId) return;
+    const client = new CollabClient(currentDocumentId);
+    setActiveCollabClient(client);
+    client.connect();
+    return () => {
+      client.destroy();
+      setActiveCollabClient(null);
+      useDocumentStore.getState().setEditable(true);
+    };
+  }, [currentDocumentId]);
+
+  // role gates the entire edit surface through the store's single choke point
+  useEffect(() => {
+    if (!collabConnected || !collabRole) return;
+    useDocumentStore.getState().setEditable(selectCanEdit({ role: collabRole }));
+  }, [collabRole, collabConnected]);
+
+  // selection broadcasts — presence for peer highlight outlines
+  const selectedForPresence = useDocumentStore((s) => s.selectedIds);
+  useEffect(() => {
+    broadcastPresence({ selection: selectedForPresence });
+  }, [selectedForPresence]);
+
   const [editing, setEditing] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; elementId: string | null } | null>(null);
@@ -599,6 +634,19 @@ export function EditorWorkspace({
         onDuplicate={onDuplicate}
         onShowShortcuts={() => setShortcutsOpen(true)}
       />
+      {collabRole === "viewer" && (
+        <div className="ed-viewer-banner">View only — you can watch live edits but can\'t change this design</div>
+      )}
+      {collabPeers.length > 0 && (
+        <div className="ed-peers" aria-label="People editing">
+          {collabPeers.slice(0, 5).map((p) => (
+            <span key={p.id} className="ed-peer-avatar" style={{ background: p.color }} title={p.name}>
+              {p.name.slice(0, 1).toUpperCase()}
+            </span>
+          ))}
+          {collabPeers.length > 5 && <span className="ed-peer-more">+{collabPeers.length - 5}</span>}
+        </div>
+      )}
       <div className="ed-main">
         <Sidebar uploadsApi={uploadsApi} brandApi={brandApi} projectsApi={projectsApi} currentDocumentId={currentDocumentId} />
         <div className="ed-stage-area">
@@ -606,6 +654,7 @@ export function EditorWorkspace({
             onEditText={(el) => setEditing(el.id)}
             onContextMenu={(x, y, elementId) => setMenu({ x, y, elementId })}
           />
+          <PresenceOverlayHost />
           <FloatingToolbar />
           <BackgroundChip />
           {editingElement && editingElement.type === "text" && (
@@ -765,6 +814,7 @@ export function EditorWorkspace({
           shareToken={initialShareToken}
           onToggle={onToggleShare}
           onClose={() => setShareOpen(false)}
+          collabApi={collabShareApi}
         />
       )}
     </div>
@@ -820,5 +870,29 @@ function TextEditorOverlay({
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) onCommit(value);
       }}
     />
+  );
+}
+
+
+/** Measures the stage container so presence cursors align with the artboard. */
+function PresenceOverlayHost() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState({ left: 0, top: 0, width: 0, height: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      setBox({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="ed-presence-host">
+      {box.width > 0 && <PresenceOverlay stageBox={box} />}
+    </div>
   );
 }

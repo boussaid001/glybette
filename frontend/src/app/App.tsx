@@ -10,6 +10,7 @@ import NotFound from "./NotFound";
 const ProductPreview = lazy(() => import("./ProductPreview"));
 const EditorPage = lazy(() => import("./EditorPage"));
 const SharedViewPage = lazy(() => import("./SharedViewPage"));
+const JoinPage = lazy(() => import("./JoinPage"));
 
 function PreviewFallback() {
   return (
@@ -54,6 +55,14 @@ export default function App() {
           element={
             <Suspense fallback={<div className="ed-boot" role="status"><span className="ed-boot-ring" /></div>}>
               <SharedViewPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/join/:token"
+          element={
+            <Suspense fallback={<div className="ed-boot" role="status"><span className="ed-boot-ring" /></div>}>
+              <JoinPage />
             </Suspense>
           }
         />

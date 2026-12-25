@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createDocument, listDocuments, logout, meOrRefresh, refresh, type DocumentMeta, type SessionUser } from "./api";
+import { createDocument, listDocuments, listSharedWithMe, logout, meOrRefresh, refresh, type DocumentMeta, type SessionUser } from "./api";
 import { createDocument as blankDocument, createPage, newId, serializeDocument, type PresentationDocument } from "@core/document";
 import "./dashboard.css";
 import { START_CARDS, TYPE_SCENE, pic, type Template } from "./dashboard-data";
@@ -219,6 +219,7 @@ export default function DashboardPage() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [recents, setRecents] = useState<DocumentMeta[]>([]);
+  const [sharedWithMe, setSharedWithMe] = useState<DocumentMeta[]>([]);
   const [creating, setCreating] = useState<string | null>(null);
   const [greeting] = useState(() => {
     const hour = new Date().getHours();
@@ -249,6 +250,9 @@ export default function DashboardPage() {
         setUser(u);
         listDocuments()
           .then((docs) => alive && setRecents(docs))
+          .catch(() => undefined);
+        listSharedWithMe()
+          .then((docs) => alive && setSharedWithMe(docs))
           .catch(() => undefined);
       })
       .catch(() => navigate("/signin", { replace: true }))
@@ -663,6 +667,34 @@ export default function DashboardPage() {
                   </p>
                 )}
               </section>
+
+              {sharedWithMe.length > 0 && (
+                <section className="ap-recent">
+                  <div className="ap-recent-head">
+                    <h2>Shared with me</h2>
+                  </div>
+                  <div className="ap-recent-grid">
+                    {sharedWithMe.map((d) => (
+                      <button
+                        key={d.id}
+                        className="ap-recent-tpl ap-recent-doc"
+                        type="button"
+                        onClick={() => navigate(`/editor/${d.id}`)}
+                      >
+                        <span className="ap-recent-tpl-art ap-recent-docart" aria-hidden="true">
+                          <svg viewBox="0 0 44 44" width="46" height="46">
+                            <ChipArt scene={TYPE_SCENE[d.type] ?? "blank"} />
+                          </svg>
+                        </span>
+                        <span className="ap-recent-tpl-meta">
+                          <b>{d.title}</b>
+                          <em>{timeAgo(d.updatedAt)} · shared</em>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <section className="ap-try" aria-label="Suggested templates">
                 <h2 className="ap-section-title" style={{ "--i": 16 } as React.CSSProperties}>

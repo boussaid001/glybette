@@ -8,6 +8,7 @@ import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
 import { fitCamera } from "./fitCamera";
 import { ImageNode, ShapeNode, TextNode, MiscNode } from "./nodes";
+import { broadcastPresence } from "./collabClient";
 
 const ZOOM_INTENSITY = 0.0015;
 const GUIDE_COLOR = "#ff2fb3";
@@ -105,6 +106,11 @@ export function SlideCanvas({
   const handlePointerMove = (event: Konva.KonvaEventObject<PointerEvent>) => {
     const pointer = event.target.getStage()?.getPointerPosition();
     if (!pointer) return;
+    const pageId = useDocumentStore.getState().activePageId;
+    if (pageId) {
+      const world = toWorld(pointer.x, pointer.y);
+      broadcastPresence({ cursor: { x: world.x, y: world.y, pageId } });
+    }
     if (panState.current) {
       const dx = pointer.x - panState.current.lastX;
       const dy = pointer.y - panState.current.lastY;

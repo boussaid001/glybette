@@ -50,6 +50,8 @@ type wsMessage struct {
 	From     *wsPeer         `json:"from,omitempty"`
 	Peers    []wsPeer        `json:"peers,omitempty"`
 	Peer     *wsPeer         `json:"peer,omitempty"`
+	Role     string          `json:"role,omitempty"`
+	Self     *wsPeer         `json:"self,omitempty"`
 }
 
 type wsPeer struct {
@@ -72,7 +74,17 @@ func (h *CollabHub) Serve(c *gin.Context, collabs *service.CollabService, userID
 		return
 	}
 	h.mu.Lock()
-	colorCount := len(h.rooms[docID])
+	// presence identity is per-USER, not per-connection: a second tab must
+	// not double-announce, and one tab closing must not erase the peer
+	// while another is still live.
+	alreadyPresent := false
+	colorCount := 0
+	for existing := range h.rooms[docID] {
+		if existing.userID == userID {
+			alreadyPresent = true
+		}
+		colorCount++
+	}
 	client := &wsClient{
 		conn: conn, send: make(chan []byte, 64),
 		userID: userID, userName: userName, docID: docID,
@@ -86,18 +98,25 @@ func (h *CollabHub) Serve(c *gin.Context, collabs *service.CollabService, userID
 	h.mu.Unlock()
 
 	// announce + roster
-	h.broadcastExcept(docID, client, wsMessage{Type: "peer-join", Peer: &wsPeer{ID: userID, Name: userName, Color: client.color}})
-	client.write(wsMessage{Type: "peers", Peers: h.roster(docID)})
+	if !alreadyPresent {
+		h.broadcastExcept(docID, client, wsMessage{Type: "peer-join", Peer: &wsPeer{ID: userID, Name: userName, Color: client.color}})
+	}
+	client.write(wsMessage{Type: "welcome", Role: access, Self: &wsPeer{ID: userID, Name: userName, Color: client.color}, Peers: h.roster(docID, client)})
 
 	go client.writeLoop()
 	client.readLoop(h)
 }
 
-func (h *CollabHub) roster(docID string) []wsPeer {
+func (h *CollabHub) roster(docID string, except *wsClient) []wsPeer {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	var out []wsPeer
+	seen := map[string]bool{}
 	for c := range h.rooms[docID] {
+		if c == except || seen[c.userID] {
+			continue
+		}
+		seen[c.userID] = true
 		out = append(out, wsPeer{ID: c.userID, Name: c.userName, Color: c.color})
 	}
 	if out == nil {
@@ -108,15 +127,24 @@ func (h *CollabHub) roster(docID string) []wsPeer {
 
 func (h *CollabHub) remove(client *wsClient) {
 	h.mu.Lock()
+	lastForUser := true
 	if room, ok := h.rooms[client.docID]; ok {
 		delete(room, client)
+		for remaining := range room {
+			if remaining.userID == client.userID {
+				lastForUser = false
+				break
+			}
+		}
 		if len(room) == 0 {
 			delete(h.rooms, client.docID)
 		}
 	}
 	h.mu.Unlock()
 	close(client.send)
-	h.broadcastExcept(client.docID, client, wsMessage{Type: "peer-leave", Peer: &wsPeer{ID: client.userID}})
+	if lastForUser {
+		h.broadcastExcept(client.docID, client, wsMessage{Type: "peer-leave", Peer: &wsPeer{ID: client.userID}})
+	}
 }
 
 func (h *CollabHub) broadcastExcept(docID string, except *wsClient, msg wsMessage) {
@@ -194,7 +222,13 @@ func (c *wsClient) readLoop(h *CollabHub) {
 // (browsers can't set headers on websocket upgrades) then joins the room.
 func WsHandler(hub *CollabHub, collabs *service.CollabService, parseToken func(string) (string, error), userName func(string) string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		token := c.Query("token")
+		// The HttpOnly access cookie rides the upgrade request automatically —
+		// preferable to a query token, which would leak into logs. Query param
+		// remains as a fallback for non-browser clients.
+		token, err := c.Cookie("glybette_access")
+		if err != nil || token == "" {
+			token = c.Query("token")
+		}
 		if token == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "missing token"})
 			return

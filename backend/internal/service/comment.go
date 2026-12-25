@@ -20,6 +20,9 @@ var (
 type CommentService struct {
 	repo repository.CommentRepository
 	docs repository.DocumentRepository
+	// AccessOf, when set, extends participation beyond the owner —
+	// collaborators in a multiplayer document must comment too.
+	AccessOf func(ctx context.Context, docID, userID string) string
 }
 
 func NewCommentService(repo repository.CommentRepository, docs repository.DocumentRepository) *CommentService {
@@ -28,7 +31,13 @@ func NewCommentService(repo repository.CommentRepository, docs repository.Docume
 
 func (s *CommentService) owns(ctx context.Context, userID, documentID string) bool {
 	doc, err := s.docs.DocumentByID(ctx, documentID)
-	return err == nil && doc.OwnerID == userID
+	if err != nil {
+		return false
+	}
+	if doc.OwnerID == userID {
+		return true
+	}
+	return s.AccessOf != nil && s.AccessOf(ctx, documentID, userID) != ""
 }
 
 func (s *CommentService) Add(ctx context.Context, authorID, documentID, pageID, body string, x, y float64) (*domain.Comment, error) {

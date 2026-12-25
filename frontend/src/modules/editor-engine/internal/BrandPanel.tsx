@@ -4,7 +4,12 @@ import type { ImageElement } from "@core/document";
 import { FONT_CATALOG } from "@core/document/fonts";
 import { useDocumentStore } from "./documentStore";
 import type { UploadsApi } from "./UploadsPanel";
-import type { BrandKit } from "../../../app/api";
+export type BrandKit = {
+  colors: string[];
+  displayFont: string;
+  bodyFont: string;
+  logoUploadIds: string[];
+};
 
 /**
  * Brand kit panel — the user's palette, font pairing and logos. Swatches

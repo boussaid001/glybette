@@ -2415,3 +2415,230 @@
 .ed-versionrow-info strong { font-size: 13px; font-weight: 600; }
 .ed-versionrow-info span { font-size: 11.5px; color: var(--muted); }
 .ed-versionrow .ed-btnghost { padding: 6px 12px; font-size: 12px; flex-shrink: 0; }
+
+/* ---- multiplayer presence ---- */
+.ed-presence-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 30;
+}
+.ed-peer-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  transition: transform 0.08s linear;
+  will-change: transform;
+}
+.ed-peer-nametag {
+  margin-top: 12px;
+  margin-left: -4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.ed-peer-selection {
+  position: absolute;
+  border: 2px dashed;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.ed-peers {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+}
+.ed-peer-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  border: 2px solid var(--ed-bg, #1e1e1e);
+  margin-left: -8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.ed-peer-avatar:first-child {
+  margin-left: 0;
+}
+.ed-peer-more {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--ed-text-dim, #999);
+}
+.ed-viewer-banner {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.14);
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  color: #a78bfa;
+  font-size: 12.5px;
+  font-weight: 500;
+  backdrop-filter: blur(6px);
+}
+
+/* ---- share dialog: invite section ---- */
+.ed-share-invite-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ed-share-invite-row input {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ed-border, #3a3a3a);
+  background: var(--ed-panel, #262626);
+  color: var(--ed-text, #eee);
+  font-size: 13px;
+  outline: none;
+}
+.ed-share-invite-row input:focus {
+  border-color: #8b5cf6;
+}
+.ed-share-invite-row select {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ed-border, #3a3a3a);
+  background: var(--ed-panel, #262626);
+  color: var(--ed-text, #eee);
+  font-size: 13px;
+}
+.ed-share-invite-btn {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: none;
+  background: #8b5cf6;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ed-share-invite-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ed-share-collab-list {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.ed-share-collab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--ed-panel, #262626);
+}
+.ed-share-collab-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.ed-share-collab-info {
+  flex: 1;
+  min-width: 0;
+}
+.ed-share-collab-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ed-text, #eee);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-share-collab-email {
+  font-size: 11.5px;
+  color: var(--ed-text-dim, #999);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-share-collab select {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--ed-border, #3a3a3a);
+  background: transparent;
+  color: var(--ed-text-dim, #bbb);
+  font-size: 12px;
+}
+.ed-share-collab-remove {
+  border: none;
+  background: none;
+  color: var(--ed-text-dim, #888);
+  cursor: pointer;
+  font-size: 15px;
+  padding: 4px;
+}
+.ed-share-collab-remove:hover {
+  color: #ef4444;
+}
+.ed-share-divider {
+  margin: 16px 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ed-text-dim, #888);
+}
+.ed-share-invite-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ed-share-invite-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ed-text-dim, #aaa);
+}
+.ed-share-invite-link button {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ed-border, #3a3a3a);
+  background: transparent;
+  color: var(--ed-text, #ddd);
+  font-size: 12px;
+  cursor: pointer;
+}
+.ed-share-invite-link button:hover {
+  border-color: #8b5cf6;
+  color: #a78bfa;
+}
+.ed-share-msg {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #34d399;
+}

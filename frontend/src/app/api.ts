@@ -164,6 +164,46 @@ export async function getSharedDocument(token: string): Promise<DocumentFull> {
   return data.document;
 }
 
+// ---- collaboration ----
+
+export type CollaboratorInfo = {
+  userId: string;
+  role: "viewer" | "editor";
+  email: string;
+  name: string;
+  createdAt: string;
+};
+
+export async function listCollaborators(documentId: string): Promise<CollaboratorInfo[]> {
+  const res = await fetch(`${API}/documents/${documentId}/collaborators`, { credentials: "include" });
+  if (!res.ok) throw new ApiError("Could not load collaborators", res.status);
+  const data = (await res.json()) as { collaborators: CollaboratorInfo[] };
+  return data.collaborators ?? [];
+}
+
+export function removeCollaborator(documentId: string, userId: string) {
+  return request<void>("DELETE", `/documents/${documentId}/collaborators/${userId}`);
+}
+
+export function createInvite(documentId: string, role: "viewer" | "editor", email = "") {
+  return request<{ invite: { token: string; role: string; email: string } }>(
+    "POST", `/documents/${documentId}/invites`, { role, email },
+  ).then((r) => r.invite);
+}
+
+export function acceptInvite(token: string) {
+  return request<{ document: DocumentMeta; role: "viewer" | "editor" }>(
+    "POST", `/invites/${token}/accept`,
+  );
+}
+
+export async function listSharedWithMe(): Promise<DocumentMeta[]> {
+  const res = await fetch(`${API}/documents/shared-with-me`, { credentials: "include" });
+  if (!res.ok) throw new ApiError("Could not load shared documents", res.status);
+  const data = (await res.json()) as { documents: DocumentMeta[] };
+  return data.documents ?? [];
+}
+
 // ---- uploads ----
 
 export type UploadMeta = {

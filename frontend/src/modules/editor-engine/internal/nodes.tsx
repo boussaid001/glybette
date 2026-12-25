@@ -62,7 +62,12 @@ function Shell<E extends Element>({
   nodeRef,
   children,
   hitPlate = false,
-}: NodeProps<E> & { children: React.ReactNode; hitPlate?: boolean }) {
+  finishTransform: customFinish,
+}: NodeProps<E> & {
+  children: React.ReactNode;
+  hitPlate?: boolean;
+  finishTransform?: (node: Konva.Node, onChange: (patch: Partial<E>) => void) => void;
+}) {
   const dbl = onDblClick ? { onDblClick, onDblTap: onDblClick } : {};
   return (
     <Group
@@ -81,7 +86,7 @@ function Shell<E extends Element>({
       onDragStart={onDragStart}
       onDragMove={(e) => onDragMove(e.target)}
       onDragEnd={(e) => onDragEndNode(e.target)}
-      onTransformEnd={(e) => finishTransform(e.target, onChange)}
+      onTransformEnd={(e) => (customFinish ?? finishTransform)(e.target, onChange)}
     >
       {/* transparent hit plate for sparse content (icons, lines) */}
       {hitPlate && <Rect width={element.width} height={element.height} fill="rgba(0,0,0,0.001)" />}
@@ -96,6 +101,50 @@ function Shell<E extends Element>({
       </Group>
     </Group>
   );
+}
+
+/**
+ * Canva text resizing: corner handles scale the whole visual — font size
+ * and box together, so text behaves like an image; side handles change only
+ * the width so the text rewraps in place with the font untouched. The
+ * discriminator is symmetry: corner drags move both axes together.
+ */
+function makeTextFinisher(element: TextElement) {
+  return (node: Konva.Node, onChange: (patch: Partial<TextElement>) => void) => {
+    const absX = Math.abs(node.scaleX());
+    const absY = Math.abs(node.scaleY());
+    node.scaleX(1);
+    node.scaleY(1);
+    const base = {
+      x: Math.round(node.x()),
+      y: Math.round(node.y()),
+      rotation: node.rotation(),
+    };
+    const moved = absX !== 1 || absY !== 1;
+    const uniform = moved && Math.abs(absX - absY) / Math.max(absX, absY) < 0.25;
+    if (uniform) {
+      // corner scale — font scales with the box, exactly like photo scaling
+      const scale = absY;
+      onChange({
+        ...base,
+        width: Math.max(8, Math.round(node.width() * absX)),
+        height: Math.max(8, Math.round(node.height() * absY)),
+        fontSize: Math.max(4, Math.round(element.fontSize * scale)),
+        // letterSpacing is absolute px so it scales; lineHeight is a ratio
+        // of font size and needs no adjustment.
+        ...(element.letterSpacing
+          ? { letterSpacing: Math.round(element.letterSpacing * scale * 10) / 10 }
+          : {}),
+      } as Partial<TextElement>);
+      return;
+    }
+    // side handle — rewrap: width changes, font metrics untouched
+    onChange({
+      ...base,
+      width: Math.max(8, Math.round(node.width() * absX)),
+      height: Math.max(8, Math.round(node.height() * absY)),
+    } as Partial<TextElement>);
+  };
 }
 
 export function TextNode(props: NodeProps<TextElement>) {
@@ -122,7 +171,7 @@ export function TextNode(props: NodeProps<TextElement>) {
     effectProps.strokeWidth = Math.max(1, element.fontSize / 30);
   }
   return (
-    <Shell {...props}>
+    <Shell {...props} finishTransform={makeTextFinisher(element)}>
       {element.effect?.type === "background" && (
         <Rect width={element.width} height={element.height} fill={element.effect.color ?? "#d7ff3f"} cornerRadius={10} />
       )}

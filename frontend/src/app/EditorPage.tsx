@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { EditorWorkspace, useDocumentStore } from "@modules/editor-engine";
 import { parsePayload } from "@core/document";
-import { addComment, createDocument, deleteComment, deleteDocument, deleteUpload, getBrandKit, getDocument, listComments, listDocuments, listUploads, listVersions, meOrRefresh, milestoneVersion, putBrandKit, resolveComment, restoreVersion, shareDocument, updateDocument, uploadFile } from "./api";
+import { addComment, createDocument, createInvite, listCollaborators, removeCollaborator, deleteComment, deleteDocument, deleteUpload, getBrandKit, getDocument, listComments, listDocuments, listUploads, listVersions, meOrRefresh, milestoneVersion, putBrandKit, resolveComment, restoreVersion, shareDocument, updateDocument, uploadFile } from "./api";
 import "@modules/editor-engine/internal/editor.css";
 
 type LoadState = "checking" | "loading" | "ready" | "error";
@@ -115,6 +115,13 @@ export default function EditorPage() {
   const projectsApi = { listDocuments, getDocument };
   const commentsApi = { list: listComments, add: addComment, resolve: resolveComment, remove: deleteComment };
   const versionsApi = { list: listVersions, milestone: milestoneVersion, restore: restoreVersion };
+  const collabShareApi = id
+    ? {
+        listCollaborators: () => listCollaborators(id),
+        removeCollaborator: (userId: string) => removeCollaborator(id, userId),
+        createInvite: (role: "viewer" | "editor", email: string) => createInvite(id, role, email),
+      }
+    : undefined;
 
   return (
     <EditorWorkspace
@@ -130,6 +137,7 @@ export default function EditorPage() {
       currentDocumentId={id ?? null}
       commentsApi={commentsApi}
       versionsApi={versionsApi}
+      collabShareApi={collabShareApi}
     />
   );
 }
