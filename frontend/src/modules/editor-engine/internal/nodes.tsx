@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import KonvaLib from "konva";
 import { Ellipse, Image as KonvaImage, Line, Rect, RegularPolygon, Text, Group, Path } from "react-konva";
 import type Konva from "konva";
+import { encodeQr } from "@core/document";
 import type {
   ChartElement,
   Element,
@@ -521,7 +522,7 @@ function ChartBody({ element }: { element: ChartElement }) {
 
 function QrNode(props: NodeProps<QrElement>) {
   const { element } = props;
-  const modules = qrMatrix(element.content);
+  const modules = encodeQr(element.content);
   const size = modules.length;
   const cell = Math.min(element.width, element.height) / size;
   return (
@@ -542,27 +543,3 @@ function QrNode(props: NodeProps<QrElement>) {
  * Real QR encoding lands with the `qrcode` lib in Phase E — until then this
  * deterministic content-derived matrix keeps the type renderable.
  */
-function qrMatrix(content: string): boolean[][] {
-  const size = 21;
-  const matrix: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
-  let hash = 5381;
-  for (let i = 0; i < content.length; i++) hash = ((hash << 5) + hash + content.charCodeAt(i)) >>> 0;
-  const rand = (i: number) => {
-    hash = (hash * 1103515245 + 12345 + i) >>> 0;
-    return (hash & 1) === 1;
-  };
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) matrix[y]![x] = rand(x * size + y);
-  const finder = (ox: number, oy: number) => {
-    for (let y = 0; y < 7; y++) {
-      for (let x = 0; x < 7; x++) {
-        const ring = x === 0 || x === 6 || y === 0 || y === 6;
-        const core = x >= 2 && x <= 4 && y >= 2 && y <= 4;
-        matrix[oy + y]![ox + x] = ring || core;
-      }
-    }
-  };
-  finder(0, 0);
-  finder(size - 7, 0);
-  finder(0, size - 7);
-  return matrix;
-}

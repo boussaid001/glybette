@@ -11,6 +11,7 @@ import {
 import type { ShapeKind, TextElement } from "@core/document";
 import { useDocumentStore } from "./documentStore";
 import { UploadsPanel } from "./UploadsPanel";
+import { ElementsExtras } from "./ElementsPanelContent";
 import type { UploadsApi } from "./UploadsPanel";
 import { PagePreview } from "./PagePreview";
 
@@ -125,6 +126,7 @@ function ElementsPanel() {
           </button>
         ))}
       </div>
+      <ElementsExtras />
     </div>
   );
 }

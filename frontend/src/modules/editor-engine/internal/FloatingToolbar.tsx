@@ -11,7 +11,7 @@ import {
   ungroupElements,
   updateElements,
 } from "@core/document";
-import type { AlignMode, Element, ImageElement, TextElement } from "@core/document";
+import type { AlignMode, Element, ImageElement, LineElement, TextElement } from "@core/document";
 import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
 import { ColorSwatches } from "./ColorControl";
@@ -82,6 +82,13 @@ export function FloatingToolbar() {
         </>
       )}
       {primary.type === "image" && !multi && <ImageControls el={primary} patch={patch} />}
+      {primary.type === "icon" && !multi && (
+        <>
+          <ColorSwatches current={primary.color} onPick={(color) => patch({ color } as Partial<Element>)} />
+          <span className="ed-toolbar-sep" />
+        </>
+      )}
+      {primary.type === "line" && !multi && <LineControls el={primary} patch={patch} />}
 
       {multi && <MultiControls ids={selectedIds} />}
 
@@ -640,6 +647,60 @@ function ImageControls({
           </div>
         )}
       </div>
+      <span className="ed-toolbar-sep" />
+    </>
+  );
+}
+
+
+/* ---- rich line controls: color, width, dash, arrows ---- */
+
+function LineControls({
+  el,
+  patch,
+}: {
+  el: LineElement;
+  patch: (p: Partial<Element>) => void;
+}) {
+  const width = usePopover();
+  return (
+    <>
+      <ColorSwatches current={el.stroke} onPick={(color) => patch({ stroke: color } as Partial<Element>)} />
+      <div className="ed-tmenuwrap" ref={width.ref}>
+        <button type="button" className="ed-tbtn ed-tbtn-wide" onClick={() => width.setOpen((v) => !v)} title="Line weight" aria-label="Line weight" aria-expanded={width.open}>
+          {el.strokeWidth}px
+        </button>
+        {width.open && (
+          <div className="ed-tmenu ed-spacingmenu" role="menu">
+            <label className="ed-spacing-row">
+              <span>Weight</span>
+              <input
+                type="range" min={1} max={24} step={1}
+                value={el.strokeWidth}
+                onChange={(e) => patch({ strokeWidth: Number(e.target.value) } as Partial<Element>)}
+                aria-label="Line weight"
+              />
+              <em>{el.strokeWidth}</em>
+            </label>
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        className={`ed-tbtn ${el.dash ? "is-active" : ""}`}
+        title="Dashed" aria-label="Dashed" aria-pressed={Boolean(el.dash)}
+        onClick={() => patch({ dash: !el.dash } as Partial<Element>)}
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 8h2.5M6.75 8h2.5M11.5 8H14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+      </button>
+      <button
+        type="button"
+        className={`ed-tbtn ${el.arrowEnd ? "is-active" : ""}`}
+        title="Arrowhead" aria-label="Arrowhead" aria-pressed={Boolean(el.arrowEnd)}
+        onClick={() => patch({ arrowEnd: !el.arrowEnd } as Partial<Element>)}
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 8h9m0 0-3.5-3.5M11 8l-3.5 3.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
       <span className="ed-toolbar-sep" />
     </>
   );

@@ -1,0 +1,106 @@
+import { addElement, newId } from "@core/document";
+import type { ChartElement, IconElement, LineElement, QrElement, TableElement } from "@core/document";
+import { useDocumentStore } from "./documentStore";
+
+function insertElement(el: Parameters<typeof addElement>[2]) {
+  const { doc, activePageId, mutate, select } = useDocumentStore.getState();
+  const pageId = activePageId ?? doc?.pages[0]?.id;
+  if (!doc || !pageId) return;
+  mutate((d) => addElement(d, pageId, el));
+  select(el.id);
+}
+
+function centered(width: number, height: number) {
+  const doc = useDocumentStore.getState().doc;
+  if (!doc) return { x: 0, y: 0 };
+  return { x: Math.round((doc.width - width) / 2), y: Math.round((doc.height - height) / 2) };
+}
+
+/* ---- line variants ---- */
+
+export const LINE_VARIANTS: { label: string; dash?: boolean; arrowEnd?: boolean; arrowStart?: boolean; tension?: number; preview: string }[] = [
+  { label: "Straight", preview: "M4 22h36" },
+  { label: "Dashed", dash: true, preview: "M4 22h36" },
+  { label: "Arrow", arrowEnd: true, preview: "M4 22h30m0 0-6-5m6 5-6 5" },
+  { label: "Double arrow", arrowEnd: true, arrowStart: true, preview: "M10 22h24m0 0-6-5m6 5-6 5M10 22l6-5m-6 5 6 5" },
+  { label: "Curved", tension: 1, preview: "M4 26q18-16 36 0" },
+  { label: "Curved arrow", tension: 1, arrowEnd: true, preview: "M4 26q16-16 34-2m0 0-2-7m2 7-7-1" },
+];
+
+export function insertLine(variant: (typeof LINE_VARIANTS)[number]) {
+  const width = 480;
+  const height = variant.tension ? 120 : 40;
+  const pos = centered(width, height);
+  insertElement({
+    id: newId(), type: "line",
+    ...pos, width, height,
+    rotation: 0, opacity: 1,
+    stroke: "#17171c", strokeWidth: 5,
+    ...(variant.dash ? { dash: true } : {}),
+    ...(variant.arrowEnd ? { arrowEnd: true } : {}),
+    ...(variant.arrowStart ? { arrowStart: true } : {}),
+    ...(variant.tension ? { tension: variant.tension } : {}),
+  } as LineElement);
+}
+
+export function insertIcon(name: string) {
+  const size = 160;
+  const pos = centered(size, size);
+  insertElement({
+    id: newId(), type: "icon",
+    ...pos, width: size, height: size,
+    rotation: 0, opacity: 1,
+    icon: name, color: "#17171c",
+  } as IconElement);
+}
+
+export function insertTable() {
+  const width = 760;
+  const height = 400;
+  const pos = centered(width, height);
+  insertElement({
+    id: newId(), type: "table",
+    ...pos, width, height,
+    rotation: 0, opacity: 1,
+    rows: [
+      ["Name", "Role", "Status"],
+      ["Ada Lovelace", "Engineer", "On track"],
+      ["Alan Turing", "Research", "Review"],
+      ["Grace Hopper", "Compiler", "Shipped"],
+    ],
+    headerFill: "#c3f26a", borderColor: "#d4d4d8", textColor: "#17171c",
+  } as TableElement);
+}
+
+export const CHART_PRESETS: { type: ChartElement["chartType"]; label: string; values: number[]; colors: string[] }[] = [
+  { type: "bar", label: "Bar chart", values: [42, 68, 55, 90, 74], colors: ["#c3f26a"] },
+  { type: "line", label: "Line chart", values: [30, 55, 42, 78, 64, 92], colors: ["#8b5cf6"] },
+  { type: "pie", label: "Pie chart", values: [42, 28, 18, 12], colors: ["#c3f26a", "#6ec5ff", "#ffd15c", "#ff6b57"] },
+  { type: "donut", label: "Donut chart", values: [55, 25, 20], colors: ["#8b5cf6", "#6ec5ff", "#f6c6d9"] },
+];
+
+export function insertChart(preset: (typeof CHART_PRESETS)[number]) {
+  const width = 560;
+  const height = 420;
+  const pos = centered(width, height);
+  insertElement({
+    id: newId(), type: "chart",
+    ...pos, width, height,
+    rotation: 0, opacity: 1,
+    chartType: preset.type,
+    labels: preset.values.map((_, i) => `Item ${i + 1}`),
+    values: preset.values,
+    colors: preset.colors,
+  } as ChartElement);
+}
+
+export function insertQr(content: string) {
+  const size = 280;
+  const pos = centered(size, size);
+  insertElement({
+    id: newId(), type: "qr",
+    ...pos, width: size, height: size,
+    rotation: 0, opacity: 1,
+    content, foreground: "#17171c", background: "#ffffff",
+  } as QrElement);
+}

@@ -6,3 +6,4 @@ export type { Layout } from "./layouts";
 export * from "./align";
 export * from "./snapping";
 export * from "./fonts";
+export { encodeQr } from "./qr";
