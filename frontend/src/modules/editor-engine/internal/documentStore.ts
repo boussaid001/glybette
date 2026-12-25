@@ -24,6 +24,8 @@ interface DocumentStoreState {
   activePageId: string | null;
   /** Multi-selection — order matters, the last entry is the "primary". */
   selectedIds: string[];
+  /** Element currently being cropped — drives the crop dialog. */
+  cropElementId: string | null;
   history: History;
   saveState: SaveState;
   revision: number;
@@ -37,6 +39,7 @@ interface DocumentStoreState {
   select: (elementIds: string[] | string | null, additive?: boolean) => void;
   setActivePage: (pageId: string) => void;
   setSaveState: (state: SaveState) => void;
+  setCropElementId: (id: string | null) => void;
 }
 
 /** Convenience selector — the primary (last-clicked) element id, or null. */
@@ -48,6 +51,7 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
   doc: null,
   activePageId: null,
   selectedIds: [],
+  cropElementId: null,
   history: createHistory(),
   saveState: "saved",
   revision: 0,
@@ -134,6 +138,7 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
   },
   setActivePage: (pageId) => set({ activePageId: pageId, selectedIds: [] }),
   setSaveState: (saveState) => set({ saveState }),
+  setCropElementId: (cropElementId) => set({ cropElementId }),
 }));
 
 export function useCanUndo(): boolean {

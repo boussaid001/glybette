@@ -10,14 +10,17 @@ import {
 } from "@core/document";
 import type { ShapeKind, TextElement } from "@core/document";
 import { useDocumentStore } from "./documentStore";
+import { UploadsPanel } from "./UploadsPanel";
+import type { UploadsApi } from "./UploadsPanel";
 import { PagePreview } from "./PagePreview";
 
-type Tab = "templates" | "elements" | "text";
+type Tab = "templates" | "elements" | "text" | "uploads";
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "templates", label: "Design", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
   { id: "elements", label: "Elements", icon: "M12 3l3.5 6h-7zM7 15a3.5 3.5 0 1 0 0-.01M14 12h6v6h-6z" },
   { id: "text", label: "Text", icon: "M5 5h14v3H5zM10.5 5h3v14h-3z" },
+  { id: "uploads", label: "Uploads", icon: "M12 16V7m0 0-3.5 3.5M12 7l3.5 3.5M5 19h14" },
 ];
 
 const SHAPE_PRESETS: { kind: ShapeKind; label: string; fill: string; cornerRadius?: number }[] = [
@@ -145,7 +148,7 @@ function TextPanel() {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ uploadsApi }: { uploadsApi: UploadsApi }) {
   const [tab, setTab] = useState<Tab | null>("templates");
   const toggle = (id: Tab) => setTab((cur) => (cur === id ? null : id));
   const addBlankPage = () => {
@@ -188,6 +191,7 @@ export function Sidebar() {
           {tab === "templates" && <TemplatesPanel />}
           {tab === "elements" && <ElementsPanel />}
           {tab === "text" && <TextPanel />}
+          {tab === "uploads" && <UploadsPanel api={uploadsApi} />}
         </aside>
       )}
     </div>

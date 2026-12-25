@@ -33,6 +33,8 @@ import { ShortcutsHelp } from "./ShortcutsHelp";
 import { ShareDialog } from "./ShareDialog";
 import { useFontLoader } from "./useFontLoader";
 import { BackgroundChip } from "./BackgroundChip";
+import { CropDialog } from "./CropDialog";
+import type { UploadsApi } from "./UploadsPanel";
 
 /**
  * The full editor workspace — topbar, sidebar, canvas, filmstrip. Owns the
@@ -48,6 +50,7 @@ export function EditorWorkspace({
   onDelete,
   onDuplicate,
   initialShareToken = null,
+  uploadsApi,
 }: {
   persist: (title: string, data: string) => Promise<void>;
   onExit: () => void;
@@ -56,9 +59,11 @@ export function EditorWorkspace({
   onDelete: () => void;
   onDuplicate: () => void;
   initialShareToken?: string | null;
+  uploadsApi: UploadsApi;
 }) {
   const doc = useDocumentStore((s) => s.doc);
   const revision = useDocumentStore((s) => s.revision);
+  const cropElementId = useDocumentStore((s) => s.cropElementId);
   useFontLoader();
   const [editing, setEditing] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
@@ -385,6 +390,12 @@ export function EditorWorkspace({
 
   if (!doc) return null;
 
+  const cropElement = cropElementId
+    ? doc.pages
+        .find((p) => p.id === useDocumentStore.getState().activePageId)
+        ?.elements.find((el) => el.id === cropElementId)
+    : undefined;
+
   const editingElement = editing
     ? doc.pages
         .find((p) => p.id === useDocumentStore.getState().activePageId)
@@ -408,7 +419,7 @@ export function EditorWorkspace({
         onShowShortcuts={() => setShortcutsOpen(true)}
       />
       <div className="ed-main">
-        <Sidebar />
+        <Sidebar uploadsApi={uploadsApi} />
         <div className="ed-stage-area">
           <SlideCanvas
             onEditText={(el) => setEditing(el.id)}
@@ -470,6 +481,21 @@ export function EditorWorkspace({
       {gridOpen && <GridView onClose={() => setGridOpen(false)} />}
       {timerOpen && <TimerWidget onClose={() => setTimerOpen(false)} />}
       {shortcutsOpen && <ShortcutsHelp onClose={() => setShortcutsOpen(false)} />}
+      {cropElement && cropElement.type === "image" && (
+        <CropDialog
+          element={cropElement}
+          onApply={(crop) => {
+            const pageId = useDocumentStore.getState().activePageId;
+            if (pageId) {
+              useDocumentStore.getState().mutate((d) =>
+                updateElement(d, pageId, cropElement.id, { crop }),
+              );
+            }
+            useDocumentStore.getState().setCropElementId(null);
+          }}
+          onClose={() => useDocumentStore.getState().setCropElementId(null)}
+        />
+      )}
       {shareOpen && (
         <ShareDialog
           shareToken={initialShareToken}

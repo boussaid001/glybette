@@ -13,7 +13,7 @@ import (
 	mw "glybette.com/backend/internal/transport/http/middleware"
 )
 
-func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, issuer token.Issuer) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, issuer token.Issuer) *gin.Engine {
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -24,11 +24,14 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 
 	h := handlers.NewAuthHandler(cfg, auth)
 	dh := handlers.NewDocumentHandler(docs)
+	uh := handlers.NewUploadHandler(uploads)
 
 	api := r.Group("/api/v1")
 	{
 		// Public share links — token is the capability, no auth required.
 		api.GET("/shared/:token", dh.PublicView)
+		// Media bytes are public-by-unguessable-id so shared decks render.
+		api.GET("/media/:id", uh.Serve)
 
 		api.GET("/health", func(c *gin.Context) {
 			c.JSON(200, gin.H{"status": "ok"})
@@ -66,6 +69,10 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			authed.PUT("/documents/:id", dh.Update)
 			authed.DELETE("/documents/:id", dh.Delete)
 			authed.PUT("/documents/:id/share", dh.Share)
+
+			authed.POST("/uploads", uh.Upload)
+			authed.GET("/uploads", uh.List)
+			authed.DELETE("/uploads/:id", uh.Delete)
 		}
 	}
 	return r

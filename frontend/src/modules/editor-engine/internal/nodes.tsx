@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import KonvaLib from "konva";
 import { Ellipse, Image as KonvaImage, Line, Rect, RegularPolygon, Text, Group, Path } from "react-konva";
 import type Konva from "konva";
 import type {
@@ -194,6 +196,27 @@ export function ShapeNode(props: NodeProps<ShapeElement>) {
 export function ImageNode(props: NodeProps<ImageElement>) {
   const { element } = props;
   const img = useImageEl(element.src);
+  const imageRef = useRef<Konva.Image>(null);
+
+  const hasEffects =
+    (element.filter && element.filter !== "none") ||
+    (element.adjust &&
+      (element.adjust.brightness !== 0 ||
+        element.adjust.contrast !== 0 ||
+        element.adjust.saturation !== 0 ||
+        element.adjust.blur !== 0));
+
+  // pixel filters require cache() — re-cache whenever inputs change
+  useEffect(() => {
+    const node = imageRef.current;
+    if (!node) return;
+    if (hasEffects && img) {
+      node.cache();
+    } else {
+      node.clearCache();
+    }
+  }, [hasEffects, img, element.filter, element.adjust, element.width, element.height]);
+
   if (!img) {
     return (
       <Shell {...props}>
@@ -215,9 +238,97 @@ export function ImageNode(props: NodeProps<ImageElement>) {
       cropProps.crop = { x: 0, y: (img.height - ch) / 2, width: img.width, height: ch };
     }
   }
+
+  const filterList: unknown[] = [];
+  const filterProps: Record<string, number> = {};
+  if (element.filter === "grayscale") filterList.push(KonvaLib.Filters.Grayscale);
+  else if (element.filter === "sepia") filterList.push(KonvaLib.Filters.Sepia);
+  else if (element.filter === "vintage") {
+    filterList.push(KonvaLib.Filters.Sepia, KonvaLib.Filters.Contrast);
+    filterProps.contrast = -8;
+  } else if (element.filter === "dramatic") {
+    filterList.push(KonvaLib.Filters.Contrast, KonvaLib.Filters.HSL);
+    filterProps.contrast = 22;
+    filterProps.saturation = 1.5;
+  } else if (element.filter === "warm" || element.filter === "cool") {
+    filterList.push(KonvaLib.Filters.HSL);
+    filterProps.hue = element.filter === "warm" ? 12 : -12;
+    filterProps.saturation = 0.6;
+  }
+  if (element.adjust) {
+    const { brightness, contrast, saturation, blur } = element.adjust;
+    if (brightness !== 0) {
+      filterList.push(KonvaLib.Filters.Brighten);
+      filterProps.brightness = brightness / 100;
+    }
+    if (contrast !== 0) {
+      filterList.push(KonvaLib.Filters.Contrast);
+      filterProps.contrast = contrast + (filterProps.contrast ?? 0);
+    }
+    if (saturation !== 0) {
+      filterList.push(KonvaLib.Filters.HSL);
+      filterProps.saturation = saturation / 50 + (filterProps.saturation ?? 0);
+    }
+    if (blur !== 0) {
+      filterList.push(KonvaLib.Filters.Blur);
+      filterProps.blurRadius = blur / 4;
+    }
+  }
+
+  const image = (
+    <KonvaImage
+      ref={imageRef}
+      image={img}
+      width={element.width}
+      height={element.height}
+      {...cropProps}
+      {...(filterList.length ? { filters: filterList as never[], ...filterProps } : {})}
+    />
+  );
+
+  // frames clip via a group clipFunc — circle uses the small axis
+  if (element.frame && element.frame !== "none") {
+    const r = element.frame === "rounded" ? Math.min(element.width, element.height) * 0.16 : 0;
+    return (
+      <Shell {...props}>
+        <Group
+          clipFunc={(ctx) => {
+            if (element.frame === "circle") {
+              ctx.beginPath();
+              ctx.ellipse(element.width / 2, element.height / 2, element.width / 2, element.height / 2, 0, 0, Math.PI * 2);
+              ctx.closePath();
+            } else if (element.frame === "diamond") {
+              ctx.beginPath();
+              ctx.moveTo(element.width / 2, 0);
+              ctx.lineTo(element.width, element.height / 2);
+              ctx.lineTo(element.width / 2, element.height);
+              ctx.lineTo(0, element.height / 2);
+              ctx.closePath();
+            } else {
+              ctx.beginPath();
+              const w = element.width, h = element.height;
+              ctx.moveTo(r, 0);
+              ctx.lineTo(w - r, 0);
+              ctx.quadraticCurveTo(w, 0, w, r);
+              ctx.lineTo(w, h - r);
+              ctx.quadraticCurveTo(w, h, w - r, h);
+              ctx.lineTo(r, h);
+              ctx.quadraticCurveTo(0, h, 0, h - r);
+              ctx.lineTo(0, r);
+              ctx.quadraticCurveTo(0, 0, r, 0);
+              ctx.closePath();
+            }
+          }}
+        >
+          {image}
+        </Group>
+      </Shell>
+    );
+  }
+
   return (
     <Shell {...props}>
-      <KonvaImage image={img} width={element.width} height={element.height} {...cropProps} />
+      {image}
     </Shell>
   );
 }

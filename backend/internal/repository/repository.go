@@ -46,3 +46,11 @@ type DocumentRepository interface {
 	DocumentByShareToken(ctx context.Context, token string) (*domain.Document, error)
 	SetShareToken(ctx context.Context, id, token string) error
 }
+
+// UploadRepository is the persistence port for user media metadata.
+type UploadRepository interface {
+	CreateUpload(ctx context.Context, u *domain.Upload) error
+	UploadByID(ctx context.Context, id string) (*domain.Upload, error)
+	UploadsByOwner(ctx context.Context, ownerID string, limit int) ([]domain.Upload, error)
+	DeleteUpload(ctx context.Context, id string) error
+}

@@ -14,6 +14,7 @@ type Config struct {
 	Port         int
 	Env          string
 	DBPath       string
+	UploadDir    string
 	JWTSecret    string
 	JWTTTL       time.Duration
 	RefreshTTL   time.Duration
@@ -78,6 +79,7 @@ func Load() (*Config, error) {
 		Port:         envInt("PORT", 8080),
 		Env:          env("APP_ENV", "development"),
 		DBPath:       env("DB_PATH", "./data/glybette.db"),
+		UploadDir:    env("UPLOAD_DIR", "./data/uploads"),
 		JWTSecret:    os.Getenv("JWT_SECRET"),
 		JWTTTL:       envDur("JWT_TTL", "15m"),
 		RefreshTTL:   envDur("REFRESH_TTL", "720h"),

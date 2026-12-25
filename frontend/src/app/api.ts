@@ -163,3 +163,41 @@ export async function getSharedDocument(token: string): Promise<DocumentFull> {
   const data = (await res.json()) as { document: DocumentFull };
   return data.document;
 }
+
+// ---- uploads ----
+
+export type UploadMeta = {
+  id: string;
+  filename: string;
+  mime: string;
+  size: number;
+  url: string;
+  createdAt: string;
+};
+
+export async function listUploads(): Promise<UploadMeta[]> {
+  const res = await fetch(`${API}/uploads`, { credentials: "include" });
+  if (!res.ok) throw new ApiError("Could not load uploads", res.status);
+  const data = (await res.json()) as { uploads: UploadMeta[] };
+  return data.uploads ?? [];
+}
+
+export async function uploadFile(file: File): Promise<UploadMeta> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${API}/uploads`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(data.error ?? "Upload failed", res.status);
+  }
+  const data = (await res.json()) as { upload: UploadMeta };
+  return data.upload;
+}
+
+export function deleteUpload(id: string) {
+  return request<void>("DELETE", `/uploads/${id}`);
+}

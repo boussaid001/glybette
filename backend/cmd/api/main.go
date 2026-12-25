@@ -42,6 +42,10 @@ func main() {
 	issuer := token.NewJWT(cfg.JWTSecret, cfg.JWTTTL)
 	auth := service.NewAuthService(cfg, store, store, store, mailer, issuer)
 	docs := service.NewDocumentService(store)
+	uploads, err := service.NewUploadService(store, cfg.UploadDir)
+	if err != nil {
+		log.Fatalf("uploads: %v", err)
+	}
 
 	// Seed the credential admin from env before serving traffic.
 	if err := auth.SeedAdmin(context.Background()); err != nil {
@@ -50,7 +54,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           transporthttp.NewRouter(cfg, auth, docs, issuer),
+		Handler:           transporthttp.NewRouter(cfg, auth, docs, uploads, issuer),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		// Must outlive the slowest handler — SMTP send deadlines total ~35s.

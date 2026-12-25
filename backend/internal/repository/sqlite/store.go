@@ -86,6 +86,16 @@ CREATE TABLE IF NOT EXISTS documents (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS uploads (
+  id         TEXT PRIMARY KEY,
+  owner_id   TEXT NOT NULL REFERENCES users(id),
+  filename   TEXT NOT NULL DEFAULT '',
+  mime       TEXT NOT NULL DEFAULT '',
+  size       INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_uploads_owner ON uploads(owner_id, created_at);
 `)
 	if err != nil {
 		return err
@@ -387,6 +397,68 @@ func (s *Store) DocumentByShareToken(ctx context.Context, token string) (*domain
 func (s *Store) SetShareToken(ctx context.Context, id, token string) error {
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE documents SET share_token = ? WHERE id = ?`, token, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
+}
+
+// --- uploads ---
+
+func (s *Store) CreateUpload(ctx context.Context, u *domain.Upload) error {
+	now := time.Now().UTC().Format(rfc)
+	u.CreatedAt, _ = time.Parse(rfc, now)
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO uploads (id,owner_id,filename,mime,size,created_at) VALUES (?,?,?,?,?,?)`,
+		u.ID, u.OwnerID, u.Filename, u.Mime, u.Size, now)
+	return err
+}
+
+func scanUpload(row *sql.Row) (*domain.Upload, error) {
+	var u domain.Upload
+	var created string
+	err := row.Scan(&u.ID, &u.OwnerID, &u.Filename, &u.Mime, &u.Size, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	u.CreatedAt, _ = time.Parse(rfc, created)
+	return &u, nil
+}
+
+func (s *Store) UploadByID(ctx context.Context, id string) (*domain.Upload, error) {
+	return scanUpload(s.db.QueryRowContext(ctx,
+		`SELECT id,owner_id,filename,mime,size,created_at FROM uploads WHERE id = ?`, id))
+}
+
+func (s *Store) UploadsByOwner(ctx context.Context, ownerID string, limit int) ([]domain.Upload, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id,owner_id,filename,mime,size,created_at FROM uploads
+		 WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?`, ownerID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Upload
+	for rows.Next() {
+		var u domain.Upload
+		var created string
+		if err := rows.Scan(&u.ID, &u.OwnerID, &u.Filename, &u.Mime, &u.Size, &created); err != nil {
+			return nil, err
+		}
+		u.CreatedAt, _ = time.Parse(rfc, created)
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteUpload(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM uploads WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}

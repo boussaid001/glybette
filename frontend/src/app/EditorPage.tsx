@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { EditorWorkspace, useDocumentStore } from "@modules/editor-engine";
 import { parsePayload } from "@core/document";
-import { createDocument, deleteDocument, getDocument, meOrRefresh, shareDocument, updateDocument } from "./api";
+import { createDocument, deleteDocument, deleteUpload, getDocument, listUploads, meOrRefresh, shareDocument, updateDocument, uploadFile } from "./api";
 import "@modules/editor-engine/internal/editor.css";
 
 type LoadState = "checking" | "loading" | "ready" | "error";
@@ -105,6 +105,12 @@ export default function EditorPage() {
     navigate(`/editor/${copy.id}`);
   };
 
+  const uploadsApi = {
+    list: listUploads,
+    upload: uploadFile,
+    remove: deleteUpload,
+  };
+
   return (
     <EditorWorkspace
       persist={persist}
@@ -113,6 +119,7 @@ export default function EditorPage() {
       onDelete={() => void removeDocument()}
       onDuplicate={() => void duplicateDocument()}
       initialShareToken={shareToken}
+      uploadsApi={uploadsApi}
     />
   );
 }

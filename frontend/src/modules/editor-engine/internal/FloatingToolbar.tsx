@@ -11,7 +11,7 @@ import {
   ungroupElements,
   updateElements,
 } from "@core/document";
-import type { AlignMode, Element, TextElement } from "@core/document";
+import type { AlignMode, Element, ImageElement, TextElement } from "@core/document";
 import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
 import { ColorSwatches } from "./ColorControl";
@@ -81,6 +81,7 @@ export function FloatingToolbar() {
           <span className="ed-toolbar-sep" />
         </>
       )}
+      {primary.type === "image" && !multi && <ImageControls el={primary} patch={patch} />}
 
       {multi && <MultiControls ids={selectedIds} />}
 
@@ -497,5 +498,149 @@ function EffectsMenu({
         </div>
       )}
     </div>
+  );
+}
+
+
+/* ---- image: crop, filters, adjust, frames ---- */
+
+const FILTERS: { id: NonNullable<ImageElement["filter"]>; label: string }[] = [
+  { id: "none", label: "Original" },
+  { id: "grayscale", label: "Grayscale" },
+  { id: "sepia", label: "Sepia" },
+  { id: "vintage", label: "Vintage" },
+  { id: "warm", label: "Warm" },
+  { id: "cool", label: "Cool" },
+  { id: "dramatic", label: "Dramatic" },
+];
+
+function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+function ImageControls({
+  el,
+  patch,
+}: {
+  el: ImageElement;
+  patch: (p: Partial<Element>) => void;
+}) {
+  const filters = usePopover();
+  const adjust = usePopover();
+  const frames = usePopover();
+  const setCropMode = useDocumentStore((s) => s.setCropElementId);
+
+  const adj = el.adjust ?? { brightness: 0, contrast: 0, saturation: 0, blur: 0 };
+  const patchAdjust = (key: keyof typeof adj, value: number) =>
+    patch({ adjust: { ...adj, [key]: value } } as Partial<Element>);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="ed-tbtn ed-tbtn-wide"
+        title="Crop"
+        aria-label="Crop"
+        onClick={() => setCropMode(el.id)}
+      >
+        Crop
+      </button>
+
+      <div className="ed-tmenuwrap" ref={filters.ref}>
+        <button type="button" className="ed-tbtn ed-tbtn-wide" onClick={() => filters.setOpen((v) => !v)} title="Filters" aria-label="Filters" aria-expanded={filters.open}>
+          Filters
+        </button>
+        {filters.open && (
+          <div className="ed-tmenu ed-effectsmenu" role="menu">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={(el.filter ?? "none") === f.id ? "is-current" : ""}
+                onClick={() => {
+                  patch({ filter: f.id === "none" ? undefined : f.id } as Partial<Element>);
+                  filters.setOpen(false);
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="ed-tmenuwrap" ref={adjust.ref}>
+        <button type="button" className="ed-tbtn ed-tbtn-wide" onClick={() => adjust.setOpen((v) => !v)} title="Adjust" aria-label="Adjust" aria-expanded={adjust.open}>
+          Adjust
+        </button>
+        {adjust.open && (
+          <div className="ed-tmenu ed-spacingmenu" role="menu">
+            {([
+              ["brightness", "Brightness", -100, 100],
+              ["contrast", "Contrast", -100, 100],
+              ["saturation", "Saturation", -100, 100],
+              ["blur", "Blur", 0, 100],
+            ] as const).map(([key, label, min, max]) => (
+              <label key={key} className="ed-spacing-row">
+                <span>{label}</span>
+                <input
+                  type="range" min={min} max={max} step={1}
+                  value={adj[key]}
+                  onChange={(e) => patchAdjust(key, Number(e.target.value))}
+                  aria-label={label}
+                />
+                <em>{adj[key]}</em>
+              </label>
+            ))}
+            <button
+              type="button"
+              className="ed-tbtn-wide ed-resetadjust"
+              onClick={() => patch({ adjust: undefined } as Partial<Element>)}
+            >
+              Reset
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="ed-tmenuwrap" ref={frames.ref}>
+        <button type="button" className="ed-tbtn" onClick={() => frames.setOpen((v) => !v)} title="Frame" aria-label="Frame" aria-expanded={frames.open}>
+          <svg viewBox="0 0 16 16" width="14" height="14"><rect x="2.5" y="2.5" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.4" fill="none" /><circle cx="8" cy="8" r="2.6" stroke="currentColor" strokeWidth="1.2" fill="none" /></svg>
+        </button>
+        {frames.open && (
+          <div className="ed-tmenu ed-effectsmenu" role="menu">
+            {([
+              ["none", "No frame"],
+              ["rounded", "Rounded"],
+              ["circle", "Circle"],
+              ["diamond", "Diamond"],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={(el.frame ?? "none") === id ? "is-current" : ""}
+                onClick={() => {
+                  patch({ frame: id === "none" ? undefined : id } as Partial<Element>);
+                  frames.setOpen(false);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <span className="ed-toolbar-sep" />
+    </>
   );
 }

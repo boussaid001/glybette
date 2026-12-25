@@ -65,6 +65,8 @@ export type ImageElement = ElementBase & {
   /** Explicit crop window in source-image pixels — overrides computed cover crop. */
   readonly crop?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
   readonly filter?: "none" | "grayscale" | "sepia" | "vintage" | "warm" | "cool" | "dramatic";
+  /** Shape mask — clips the image in render and export. */
+  readonly frame?: "none" | "circle" | "rounded" | "diamond";
   readonly adjust?: {
     readonly brightness: number;
     readonly contrast: number;
