@@ -12,6 +12,18 @@ export type ElementBase = {
   readonly height: number;
   readonly rotation: number;
   readonly opacity: number;
+  /** Optional behavior flags — absent means false (backwards compatible). */
+  readonly locked?: boolean;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  /** Members of the same logical group move/select together. */
+  readonly groupId?: string;
+  /** Entrance animation for playback — never affects editing render. */
+  readonly animation?: {
+    readonly type: "fade" | "rise" | "pan" | "pop" | "zoom" | "typewriter";
+    readonly durationMs: number;
+    readonly delayMs: number;
+  };
 };
 
 export type TextElement = ElementBase & {
@@ -23,6 +35,16 @@ export type TextElement = ElementBase & {
   readonly color: string;
   readonly align: "left" | "center" | "right";
   readonly lineHeight: number;
+  readonly italic?: boolean;
+  readonly underline?: boolean;
+  readonly strikethrough?: boolean;
+  readonly uppercase?: boolean;
+  readonly letterSpacing?: number;
+  /** Visual effect — how it renders is a nodes.tsx concern. */
+  readonly effect?: {
+    readonly type: "none" | "shadow" | "lift" | "outline" | "hollow" | "background";
+    readonly color?: string;
+  };
 };
 
 export type ShapeKind = "rect" | "ellipse" | "triangle" | "line";
@@ -40,13 +62,71 @@ export type ImageElement = ElementBase & {
   readonly type: "image";
   readonly src: string;
   readonly fit: "cover" | "contain";
+  /** Explicit crop window in source-image pixels — overrides computed cover crop. */
+  readonly crop?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly filter?: "none" | "grayscale" | "sepia" | "vintage" | "warm" | "cool" | "dramatic";
+  readonly adjust?: {
+    readonly brightness: number;
+    readonly contrast: number;
+    readonly saturation: number;
+    readonly blur: number;
+  };
 };
 
-export type Element = TextElement | ShapeElement | ImageElement;
+export type IconElement = ElementBase & {
+  readonly type: "icon";
+  /** Key into the bundled icon set. */
+  readonly icon: string;
+  readonly color: string;
+};
+
+export type LineElement = ElementBase & {
+  readonly type: "line";
+  readonly stroke: string;
+  readonly strokeWidth: number;
+  readonly dash?: boolean;
+  readonly arrowStart?: boolean;
+  readonly arrowEnd?: boolean;
+  /** 0 = straight, positive = curved tension. */
+  readonly tension?: number;
+};
+
+export type TableElement = ElementBase & {
+  readonly type: "table";
+  readonly rows: readonly (readonly string[])[];
+  readonly headerFill: string;
+  readonly borderColor: string;
+  readonly textColor: string;
+};
+
+export type ChartElement = ElementBase & {
+  readonly type: "chart";
+  readonly chartType: "bar" | "line" | "pie" | "donut";
+  readonly labels: readonly string[];
+  readonly values: readonly number[];
+  readonly colors: readonly string[];
+};
+
+export type QrElement = ElementBase & {
+  readonly type: "qr";
+  readonly content: string;
+  readonly foreground: string;
+  readonly background: string;
+};
+
+export type Element = TextElement | ShapeElement | ImageElement | IconElement | LineElement | TableElement | ChartElement | QrElement;
 
 export type SlidePage = {
   readonly id: string;
   readonly background: string;
+  /** Optional gradient overrides flat background when present. */
+  readonly backgroundGradient?: { readonly from: string; readonly to: string; readonly angle: number };
+  /** Presenter notes — never rendered on the slide. */
+  readonly notes?: string;
+  /** Transition into this page during playback. */
+  readonly transition?: { readonly type: "none" | "fade" | "slide" | "zoom" | "wipe"; readonly durationMs: number };
+  /** Autoplay dwell time for this page. */
+  readonly durationMs?: number;
   /** z-order is array order — index 0 is the back. */
   readonly elements: readonly Element[];
 };
@@ -61,6 +141,7 @@ export type PresentationDocument = {
 
 /** Wire format stored in the backend `data` column. */
 export type DocumentPayload = {
+  readonly v?: number;
   readonly width: number;
   readonly height: number;
   readonly pages: readonly SlidePage[];

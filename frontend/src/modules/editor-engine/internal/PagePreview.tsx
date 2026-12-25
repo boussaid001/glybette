@@ -1,7 +1,7 @@
 import { Layer, Rect, Stage } from "react-konva";
 import type Konva from "konva";
 import type { SlidePage } from "@core/document";
-import { ImageNode, ShapeNode, TextNode } from "./nodes";
+import { ImageNode, MiscNode, ShapeNode, TextNode } from "./nodes";
 
 const noop = () => undefined;
 
@@ -35,6 +35,9 @@ export function PagePreview({
             draggable: false,
             onSelect: noop,
             onChange: noop,
+            onDragStart: noop,
+            onDragMove: noop,
+            onDragEndNode: noop,
           };
           switch (el.type) {
             case "text":
@@ -43,6 +46,8 @@ export function PagePreview({
               return <ShapeNode key={el.id} {...props} element={el} />;
             case "image":
               return <ImageNode key={el.id} {...props} element={el} />;
+            default:
+              return <MiscNode key={el.id} {...props} element={el} />;
           }
         })}
       </Layer>

@@ -1,43 +1,49 @@
-import { useCallback, useEffect, useRef } from "react";
-import { Layer, Rect, Stage, Transformer } from "react-konva";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Layer, Line as KonvaLine, Rect, Stage, Transformer } from "react-konva";
 import type Konva from "konva";
-import { updateElement } from "@core/document";
+import { computeSnap, expandToGroups, updateElement, updateElements } from "@core/document";
 import type { Element } from "@core/document";
 import { useResizeObserver } from "@shared/hooks";
 import { useCameraStore } from "./cameraStore";
-import { fitCamera } from "./fitCamera";
 import { useDocumentStore } from "./documentStore";
-import { ImageNode, ShapeNode, TextNode } from "./nodes";
+import { fitCamera } from "./fitCamera";
+import { ImageNode, ShapeNode, TextNode, MiscNode } from "./nodes";
 
 const ZOOM_INTENSITY = 0.0015;
+const GUIDE_COLOR = "#ff2fb3";
+
+type Guides = { verticals: number[]; horizontals: number[] };
 
 /**
- * The slide-centric editing surface. Unlike the infinite-canvas preview, the
- * document here is a fixed artboard: the active page renders at world origin
- * (0,0)→(width,height) and the camera starts fitted to it. Wheel zooms at the
- * cursor, dragging empty space pans, clicking empty space deselects.
+ * The slide-centric editing surface. The active page renders at world origin
+ * and the camera starts fitted to it. Supports: wheel-zoom at cursor, pan on
+ * empty space, rubber-band multi-select, shift-click additive selection,
+ * smart-guide snapping during drags, grouped multi-drag.
  */
 export function SlideCanvas({
   onEditText,
+  onContextMenu,
 }: {
   onEditText: (element: Element) => void;
+  onContextMenu: (screenX: number, screenY: number, elementId: string | null) => void;
 }) {
   const { ref, size } = useResizeObserver<HTMLDivElement>();
   const camera = useCameraStore((s) => s.camera);
-  const setCamera = useCameraStore((s) => s.setViewport);
-  const pan = useCameraStore((s) => s.pan);
-  const zoomAtPoint = useCameraStore((s) => s.zoomAtPoint);
 
   const doc = useDocumentStore((s) => s.doc);
   const activePageId = useDocumentStore((s) => s.activePageId);
-  const selectedId = useDocumentStore((s) => s.selectedId);
+  const selectedIds = useDocumentStore((s) => s.selectedIds);
   const select = useDocumentStore((s) => s.select);
   const mutate = useDocumentStore((s) => s.mutate);
 
   const page = doc?.pages.find((p) => p.id === activePageId) ?? doc?.pages[0];
 
   const panState = useRef<{ lastX: number; lastY: number; moved: number } | null>(null);
+  const marqueeState = useRef<{ startX: number; startY: number; active: boolean } | null>(null);
+  const [marquee, setMarquee] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [guides, setGuides] = useState<Guides>({ verticals: [], horizontals: [] });
   const nodeRefs = useRef(new Map<string, Konva.Node>());
+  const dragStart = useRef(new Map<string, { x: number; y: number }>());
   const trRef = useRef<Konva.Transformer>(null);
   const fittedFor = useRef<string | null>(null);
 
@@ -49,17 +55,19 @@ export function SlideCanvas({
   }, [doc, size]);
 
   useEffect(() => {
-    if (size.width > 0 && size.height > 0) setCamera(size.width, size.height);
-  }, [size, setCamera]);
+    if (size.width > 0 && size.height > 0) useCameraStore.getState().setViewport(size.width, size.height);
+  }, [size]);
 
-  // attach the transformer to the selected node
+  // attach the transformer to every selected, unlocked node
   useEffect(() => {
     const tr = trRef.current;
-    if (!tr) return;
-    const node = selectedId ? nodeRefs.current.get(selectedId) : undefined;
-    tr.nodes(node ? [node] : []);
+    if (!tr || !page) return;
+    const nodes = selectedIds
+      .map((id) => nodeRefs.current.get(id))
+      .filter((n): n is Konva.Node => Boolean(n));
+    tr.nodes(nodes);
     tr.getLayer()?.batchDraw();
-  }, [selectedId, page]);
+  }, [selectedIds, page]);
 
   const registerNode = useCallback(
     (id: string) => (node: Konva.Node | null) => {
@@ -69,36 +77,75 @@ export function SlideCanvas({
     [],
   );
 
+  const toWorld = useCallback(
+    (screenX: number, screenY: number) => ({
+      x: (screenX - (size.width / 2 - camera.centerX * camera.zoom)) / camera.zoom,
+      y: (screenY - (size.height / 2 - camera.centerY * camera.zoom)) / camera.zoom,
+    }),
+    [camera, size],
+  );
+
   const handleWheel = (event: Konva.KonvaEventObject<WheelEvent>) => {
     event.evt.preventDefault();
     const stage = event.target.getStage();
     const pointer = stage?.getPointerPosition();
     if (!pointer) return;
-    zoomAtPoint(pointer, Math.exp(-event.evt.deltaY * ZOOM_INTENSITY));
+    useCameraStore.getState().zoomAtPoint(pointer, Math.exp(-event.evt.deltaY * ZOOM_INTENSITY));
   };
 
   const handlePointerDown = (event: Konva.KonvaEventObject<PointerEvent>) => {
     if (event.target !== event.target.getStage()) return;
     const pointer = event.target.getStage()?.getPointerPosition();
     if (!pointer) return;
+    if (event.evt.button === 2) return; // right-click pans nothing — context menu handles it
     panState.current = { lastX: pointer.x, lastY: pointer.y, moved: 0 };
+    marqueeState.current = null;
   };
 
   const handlePointerMove = (event: Konva.KonvaEventObject<PointerEvent>) => {
-    if (!panState.current) return;
     const pointer = event.target.getStage()?.getPointerPosition();
     if (!pointer) return;
-    const dx = pointer.x - panState.current.lastX;
-    const dy = pointer.y - panState.current.lastY;
-    panState.current.moved += Math.abs(dx) + Math.abs(dy);
-    pan(dx, dy);
-    panState.current = { ...panState.current, lastX: pointer.x, lastY: pointer.y };
+    if (panState.current) {
+      const dx = pointer.x - panState.current.lastX;
+      const dy = pointer.y - panState.current.lastY;
+      panState.current.moved += Math.abs(dx) + Math.abs(dy);
+      // beyond the click threshold an empty-space drag becomes a marquee, not a pan
+      if (panState.current.moved > 4 && !marqueeState.current) {
+        marqueeState.current = { startX: pointer.x - dx, startY: pointer.y - dy, active: true };
+      }
+      if (marqueeState.current) {
+        const sx = Math.min(marqueeState.current.startX, pointer.x);
+        const sy = Math.min(marqueeState.current.startY, pointer.y);
+        setMarquee({
+          x: sx,
+          y: sy,
+          width: Math.abs(pointer.x - marqueeState.current.startX),
+          height: Math.abs(pointer.y - marqueeState.current.startY),
+        });
+      }
+      panState.current = { ...panState.current, lastX: pointer.x, lastY: pointer.y };
+    }
   };
 
-  const endPan = () => {
-    // a clean click (no drag) on empty space clears the selection
-    if (panState.current && panState.current.moved < 4) select(null);
+  const endPointer = () => {
+    if (marqueeState.current && marquee && page) {
+      // convert the screen-space marquee to world space and select intersecting elements
+      const tl = toWorld(marquee.x, marquee.y);
+      const br = toWorld(marquee.x + marquee.width, marquee.y + marquee.height);
+      const hit = page.elements
+        .filter((el) => !el.locked)
+        .filter(
+          (el) =>
+            el.x < br.x && el.x + el.width > tl.x && el.y < br.y && el.y + el.height > tl.y,
+        )
+        .map((el) => el.id);
+      select(hit.length ? hit : null);
+    } else if (panState.current && panState.current.moved < 4) {
+      select(null);
+    }
     panState.current = null;
+    marqueeState.current = null;
+    setMarquee(null);
   };
 
   const changeElement = useCallback(
@@ -109,10 +156,133 @@ export function SlideCanvas({
     [mutate, page],
   );
 
+  // --- snapping + grouped drag ---
+  const handleDragStart = (el: Element) => {
+    if (!page) return;
+    dragStart.current.clear();
+    // if the dragged element is in the selection, everything selected moves together
+    const moving = selectedIds.includes(el.id) ? selectedIds : [el.id];
+    for (const id of moving) {
+      const target = page.elements.find((e) => e.id === id);
+      if (target) dragStart.current.set(id, { x: target.x, y: target.y });
+    }
+  };
+
+  const handleDragMove = (el: Element, konvaNode: Konva.Node) => {
+    if (!doc || !page) return;
+    const movingBox = {
+      x: konvaNode.x(),
+      y: konvaNode.y(),
+      width: el.width,
+      height: el.height,
+    };
+    const statics = page.elements
+      .filter((e) => e.id !== el.id && !selectedIds.includes(e.id))
+      .map((e) => ({ x: e.x, y: e.y, width: e.width, height: e.height }));
+    const snap = computeSnap(movingBox, statics, doc.width, doc.height, 8 / camera.zoom);
+    if (snap.dx !== 0 || snap.dy !== 0) {
+      konvaNode.x(konvaNode.x() + snap.dx);
+      konvaNode.y(konvaNode.y() + snap.dy);
+    }
+    setGuides({ verticals: snap.verticals, horizontals: snap.horizontals });
+
+    // group-drag: apply the delta to every other selected node live
+    const start = dragStart.current.get(el.id);
+    if (start && selectedIds.length > 1) {
+      const dx = konvaNode.x() - start.x;
+      const dy = konvaNode.y() - start.y;
+      for (const id of selectedIds) {
+        if (id === el.id) continue;
+        const node = nodeRefs.current.get(id);
+        const origin = dragStart.current.get(id);
+        if (node && origin) {
+          node.x(origin.x + dx);
+          node.y(origin.y + dy);
+        }
+      }
+    }
+  };
+
+  const handleDragEnd = (el: Element, konvaNode: Konva.Node) => {
+    setGuides({ verticals: [], horizontals: [] });
+    if (!page) return;
+    if (selectedIds.includes(el.id) && selectedIds.length > 1) {
+      // one mutation for the whole moving set — one undo step
+      const start = dragStart.current.get(el.id);
+      if (!start) return;
+      const dx = konvaNode.x() - start.x;
+      const dy = konvaNode.y() - start.y;
+      mutate((d) => {
+        let next = d;
+        for (const id of selectedIds) {
+          const origin = dragStart.current.get(id);
+          if (origin) {
+            next = updateElements(next, page.id, [id], {
+              x: Math.round(origin.x + dx),
+              y: Math.round(origin.y + dy),
+            } as Partial<Element>);
+          }
+        }
+        return next;
+      });
+    } else {
+      changeElement(el.id, { x: Math.round(konvaNode.x()), y: Math.round(konvaNode.y()) } as Partial<Element>);
+    }
+    dragStart.current.clear();
+  };
+
+  const handleElementClick = (el: Element, shift: boolean) => {
+    if (!page) return;
+    if (el.groupId) {
+      const expanded = expandToGroups(page, [el.id]);
+      select(expanded, shift);
+    } else {
+      select(el.id, shift);
+    }
+  };
+
+  const handleContextMenu = (event: Konva.KonvaEventObject<PointerEvent>) => {
+    event.evt.preventDefault();
+    const stageBox = (event.target.getStage()?.container().getBoundingClientRect());
+    const node = event.target;
+    const elementId = node !== event.target.getStage() ? findElementIdByNode(node) : null;
+    if (elementId && !selectedIds.includes(elementId)) handleElementClick(page!.elements.find((e) => e.id === elementId)!, false);
+    onContextMenu(
+      event.evt.clientX - (stageBox?.left ?? 0),
+      event.evt.clientY - (stageBox?.top ?? 0),
+      elementId,
+    );
+  };
+
+  const findElementIdByNode = (node: Konva.Node): string | null => {
+    for (const [id, registered] of nodeRefs.current) {
+      if (registered === node) return id;
+    }
+    // Konva hit targets can be children of the registered node — walk up
+    let current: Konva.Node | null = node;
+    while (current) {
+      for (const [id, registered] of nodeRefs.current) {
+        if (registered === current) return id;
+      }
+      current = current.getParent() as Konva.Node | null;
+    }
+    return null;
+  };
+
   if (!doc || !page) return <div ref={ref} className="ed-canvas" />;
 
   const layerX = size.width / 2 - camera.centerX * camera.zoom;
   const layerY = size.height / 2 - camera.centerY * camera.zoom;
+  const gradientFill = page.backgroundGradient
+    ? {
+        fillLinearGradientStartPoint: { x: 0, y: 0 },
+        fillLinearGradientEndPoint: {
+          x: Math.cos((page.backgroundGradient.angle * Math.PI) / 180) * doc.width,
+          y: Math.sin((page.backgroundGradient.angle * Math.PI) / 180) * doc.height,
+        },
+        fillLinearGradientColorStops: [0, page.backgroundGradient.from, 1, page.backgroundGradient.to],
+      }
+    : { fill: page.background };
 
   return (
     <div ref={ref} className="ed-canvas">
@@ -123,8 +293,9 @@ export function SlideCanvas({
           onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={endPan}
-          onPointerLeave={endPan}
+          onPointerUp={endPointer}
+          onPointerLeave={endPointer}
+          onContextMenu={handleContextMenu}
         >
           <Layer x={layerX} y={layerY} scaleX={camera.zoom} scaleY={camera.zoom}>
             {/* the artboard — shadow+border fake the paper sheet */}
@@ -133,19 +304,22 @@ export function SlideCanvas({
               y={-1.5}
               width={doc.width + 3}
               height={doc.height + 3}
-              fill={page.background}
               cornerRadius={2}
               shadowColor="rgba(0,0,0,0.45)"
               shadowBlur={34 / camera.zoom}
               shadowOffsetY={10 / camera.zoom}
               listening={false}
+              {...gradientFill}
             />
             {page.elements.map((el) => {
-              const props = {
+              const sharedProps = {
                 element: el,
-                draggable: true,
-                onSelect: () => select(el.id),
+                draggable: !el.locked,
+                onSelect: (shiftKey: boolean) => handleElementClick(el, shiftKey),
                 onChange: (patch: Partial<Element>) => changeElement(el.id, patch),
+                onDragStart: () => handleDragStart(el),
+                onDragMove: (node: Konva.Node) => handleDragMove(el, node),
+                onDragEndNode: (node: Konva.Node) => handleDragEnd(el, node),
                 nodeRef: registerNode(el.id),
               };
               switch (el.type) {
@@ -153,17 +327,38 @@ export function SlideCanvas({
                   return (
                     <TextNode
                       key={el.id}
-                      {...props}
+                      {...sharedProps}
                       element={el}
                       onDblClick={() => onEditText(el)}
                     />
                   );
                 case "shape":
-                  return <ShapeNode key={el.id} {...props} element={el} />;
+                  return <ShapeNode key={el.id} {...sharedProps} element={el} />;
                 case "image":
-                  return <ImageNode key={el.id} {...props} element={el} />;
+                  return <ImageNode key={el.id} {...sharedProps} element={el} />;
+                default:
+                  return <MiscNode key={el.id} {...sharedProps} element={el} />;
               }
             })}
+            {/* smart guides */}
+            {guides.verticals.map((x) => (
+              <KonvaLine
+                key={`v${x}`}
+                points={[x, -4000 / camera.zoom, x, doc.height + 4000 / camera.zoom]}
+                stroke={GUIDE_COLOR}
+                strokeWidth={1 / camera.zoom}
+                listening={false}
+              />
+            ))}
+            {guides.horizontals.map((y) => (
+              <KonvaLine
+                key={`h${y}`}
+                points={[-4000 / camera.zoom, y, doc.width + 4000 / camera.zoom, y]}
+                stroke={GUIDE_COLOR}
+                strokeWidth={1 / camera.zoom}
+                listening={false}
+              />
+            ))}
             <Transformer
               ref={trRef}
               rotateEnabled
@@ -178,6 +373,13 @@ export function SlideCanvas({
             />
           </Layer>
         </Stage>
+      )}
+      {/* marquee is DOM, not canvas — a second Konva layer would swallow pointer events */}
+      {marquee && (
+        <div
+          className="ed-marquee"
+          style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }}
+        />
       )}
     </div>
   );

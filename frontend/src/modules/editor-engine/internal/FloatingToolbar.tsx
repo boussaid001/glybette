@@ -1,75 +1,140 @@
+import { useEffect, useRef, useState } from "react";
 import {
-  duplicateElement,
+  alignElements,
+  distributeElements,
+  duplicateElements,
   findElement,
-  removeElement,
+  groupElements,
+  removeElements,
   reorderElement,
-  updateElement,
+  reorderElementTo,
+  ungroupElements,
+  updateElements,
 } from "@core/document";
-import type { Element, TextElement } from "@core/document";
+import type { AlignMode, Element, TextElement } from "@core/document";
 import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
-
-const SWATCHES = ["#17171c", "#ffffff", "#6b6b76", "#a3c400", "#8b5cf6", "#ff6b57", "#6ec5ff", "#fbbf24"];
+import { ColorSwatches } from "./ColorControl";
 
 /**
- * The contextual pill floating above the current selection — Canva's inline
- * toolbar. Content adapts to the element type; position is derived from the
- * camera every render so it tracks pan/zoom/drag live.
+ * The contextual pill floating above the current selection. Single-element
+ * selections get type-specific controls; multi-selections get align,
+ * distribute and grouping. Position tracks the camera live.
  */
 export function FloatingToolbar() {
   const doc = useDocumentStore((s) => s.doc);
   const activePageId = useDocumentStore((s) => s.activePageId);
-  const selectedId = useDocumentStore((s) => s.selectedId);
+  const selectedIds = useDocumentStore((s) => s.selectedIds);
   const mutate = useDocumentStore((s) => s.mutate);
   const select = useDocumentStore((s) => s.select);
   const camera = useCameraStore((s) => s.camera);
 
-  if (!doc || !activePageId || !selectedId) return null;
-  const el = findElement(doc, activePageId, selectedId);
-  if (!el) return null;
+  if (!doc || !activePageId || selectedIds.length === 0) return null;
+  const page = doc.pages.find((p) => p.id === activePageId);
+  if (!page) return null;
+  const els = page.elements.filter((el) => selectedIds.includes(el.id));
+  if (els.length === 0) return null;
 
-  const sx = (el.x - camera.centerX) * camera.zoom + camera.viewportWidth / 2;
-  const sy = (el.y - camera.centerY) * camera.zoom + camera.viewportHeight / 2;
-  const widthPx = el.width * camera.zoom;
-  const centerX = Math.min(Math.max(sx + widthPx / 2, 180), camera.viewportWidth - 180);
-  const top = Math.max(8, sy - 56);
+  const primary = findElement(doc, activePageId, selectedIds[selectedIds.length - 1]!);
+  if (!primary) return null;
+
+  // anchor: center-top of the selection's combined bounding box
+  const left = Math.min(...els.map((e) => e.x));
+  const right = Math.max(...els.map((e) => e.x + e.width));
+  const top = Math.min(...els.map((e) => e.y));
+  const sx = (left - camera.centerX) * camera.zoom + camera.viewportWidth / 2;
+  const sy = (top - camera.centerY) * camera.zoom + camera.viewportHeight / 2;
+  const centerX = Math.min(
+    Math.max(sx + ((right - left) * camera.zoom) / 2, 200),
+    camera.viewportWidth - 200,
+  );
+  const topPx = Math.max(8, sy - 56);
 
   const patch = (p: Partial<Element>) =>
-    mutate((d) => updateElement(d, activePageId, selectedId, p));
-  const reorder = (dir: 1 | -1) =>
-    mutate((d) => reorderElement(d, activePageId, selectedId, dir));
+    mutate((d) => updateElements(d, activePageId, selectedIds, p));
+  const multi = selectedIds.length > 1;
+  const grouped = els.some((e) => e.groupId);
 
   const duplicate = () => {
-    // pure op — compute the copy first, then apply as one mutation
-    const { doc: next, element } = duplicateElement(doc, activePageId, selectedId);
-    if (!element) return;
+    const { doc: next, copies } = duplicateElements(doc, activePageId, selectedIds);
+    if (copies.length === 0) return;
     mutate(() => next);
-    select(element.id);
+    select(copies.map((c) => c.id));
   };
 
   const remove = () => {
-    mutate((d) => removeElement(d, activePageId, selectedId));
+    mutate((d) => removeElements(d, activePageId, selectedIds));
     select(null);
   };
 
   return (
-    <div className="ed-toolbar" style={{ left: centerX, top }} role="toolbar" aria-label="Element tools">
-      {el.type === "text" && <TextControls el={el} patch={patch} />}
-      {el.type === "shape" && (
+    <div className="ed-toolbar" style={{ left: centerX, top: topPx }} role="toolbar" aria-label="Element tools">
+      {primary.type === "text" && !multi && <TextControls el={primary} patch={patch} />}
+      {primary.type === "shape" && !multi && (
         <>
-          <SwatchRow
-            current={el.fill}
+          <ColorSwatches
+            current={primary.fill}
             onPick={(color) => patch({ fill: color } as Partial<Element>)}
           />
           <span className="ed-toolbar-sep" />
         </>
       )}
-      <button type="button" className="ed-tbtn" onClick={() => reorder(-1)} title="Send backward" aria-label="Send backward">
-        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 12V4m0 8-3-3m3 3 3-3" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+
+      {multi && <MultiControls ids={selectedIds} />}
+
+      {/* layer order dropdown */}
+      {!multi && (
+        <LayerMenu
+          onStep={(dir) => mutate((d) => reorderElement(d, activePageId, selectedIds[0]!, dir))}
+          onJump={(pos) => mutate((d) => reorderElementTo(d, activePageId, selectedIds[0]!, pos))}
+        />
+      )}
+
+      {/* group / ungroup */}
+      {multi && (
+        <button type="button" className="ed-tbtn ed-tbtn-wide" title="Group (Ctrl+G)" aria-label="Group"
+          onClick={() => mutate((d) => groupElements(d, activePageId, selectedIds))}>
+          Group
+        </button>
+      )}
+      {grouped && !multi && (
+        <button type="button" className="ed-tbtn ed-tbtn-wide" title="Ungroup (Ctrl+Shift+G)" aria-label="Ungroup"
+          onClick={() => mutate((d) => ungroupElements(d, activePageId, selectedIds))}>
+          Ungroup
+        </button>
+      )}
+
+      {/* opacity + position + flip popovers — single selection only */}
+      {!multi && <OpacityControl el={primary} patch={patch} />}
+      {!multi && (primary.type === "shape" || primary.type === "image") && (
+        <>
+          <button type="button" className="ed-tbtn" title="Flip horizontal" aria-label="Flip horizontal"
+            onClick={() => patch({ flipX: !primary.flipX } as Partial<Element>)}>
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 2v12M6 4 2.5 8 6 12M10 4l3.5 4L10 12" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+          <button type="button" className="ed-tbtn" title="Flip vertical" aria-label="Flip vertical"
+            onClick={() => patch({ flipY: !primary.flipY } as Partial<Element>)}>
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 8h12M4 6 8 2.5 12 6M4 10l4 3.5L12 10" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </>
+      )}
+      {!multi && <PositionControl el={primary} patch={patch} />}
+
+      <button
+        type="button"
+        className={`ed-tbtn ${primary.locked ? "is-active" : ""}`}
+        title={primary.locked ? "Unlock" : "Lock"}
+        aria-label={primary.locked ? "Unlock" : "Lock"}
+        aria-pressed={Boolean(primary.locked)}
+        onClick={() => patch({ locked: !primary.locked } as Partial<Element>)}
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14">
+          {primary.locked
+            ? <><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" stroke="currentColor" fill="none" strokeWidth="1.4" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0" stroke="currentColor" fill="none" strokeWidth="1.4" /></>
+            : <><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" stroke="currentColor" fill="none" strokeWidth="1.4" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" fill="none" strokeWidth="1.4" /></>}
+        </svg>
       </button>
-      <button type="button" className="ed-tbtn" onClick={() => reorder(1)} title="Bring forward" aria-label="Bring forward">
-        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 4v8m0-8L5 7m3-3 3 3" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
+
       <span className="ed-toolbar-sep" />
       <button type="button" className="ed-tbtn" onClick={duplicate} title="Duplicate (Ctrl+D)" aria-label="Duplicate">
         <svg viewBox="0 0 16 16" width="14" height="14"><rect x="5" y="5" width="9" height="9" rx="1.6" stroke="currentColor" fill="none" strokeWidth="1.4" /><path d="M11 5V3.6A1.6 1.6 0 0 0 9.4 2H3.6A1.6 1.6 0 0 0 2 3.6v5.8A1.6 1.6 0 0 0 3.6 11H5" stroke="currentColor" fill="none" strokeWidth="1.4" /></svg>
@@ -80,6 +145,168 @@ export function FloatingToolbar() {
     </div>
   );
 }
+
+/* ---- multi-select: align + distribute ---- */
+
+function MultiControls({ ids }: { ids: string[] }) {
+  const mutate = useDocumentStore((s) => s.mutate);
+  const activePageId = useDocumentStore((s) => s.activePageId);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  if (!activePageId) return null;
+  const align = (mode: AlignMode) => {
+    mutate((d) => alignElements(d, activePageId, ids, mode));
+    setOpen(false);
+  };
+  return (
+    <div className="ed-tmenuwrap" ref={ref}>
+      <button type="button" className="ed-tbtn ed-tbtn-wide" onClick={() => setOpen((v) => !v)} title="Align & distribute">
+        Align
+      </button>
+      {open && (
+        <div className="ed-tmenu" role="menu">
+          {(["left", "centerX", "right", "top", "centerY", "bottom"] as const).map((mode) => (
+            <button key={mode} type="button" onClick={() => align(mode)}>
+              {{ left: "Align left", centerX: "Center horizontally", right: "Align right", top: "Align top", centerY: "Center vertically", bottom: "Align bottom" }[mode]}
+            </button>
+          ))}
+          {ids.length > 2 && (
+            <>
+              <hr />
+              <button type="button" onClick={() => { mutate((d) => distributeElements(d, activePageId, ids, "horizontal")); setOpen(false); }}>
+                Distribute horizontally
+              </button>
+              <button type="button" onClick={() => { mutate((d) => distributeElements(d, activePageId, ids, "vertical")); setOpen(false); }}>
+                Distribute vertically
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---- z-order dropdown ---- */
+
+function LayerMenu({ onStep, onJump }: { onStep: (dir: 1 | -1) => void; onJump: (pos: "front" | "back") => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  return (
+    <div className="ed-tmenuwrap" ref={ref}>
+      <button type="button" className="ed-tbtn" onClick={() => setOpen((v) => !v)} title="Arrange" aria-label="Arrange">
+        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 6h10M5 9.5h10M7 13h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><path d="M4 3.5 2.5 5l1.5 1.5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {open && (
+        <div className="ed-tmenu" role="menu">
+          <button type="button" onClick={() => { onJump("front"); setOpen(false); }}>Bring to front</button>
+          <button type="button" onClick={() => { onStep(1); setOpen(false); }}>Bring forward</button>
+          <button type="button" onClick={() => { onStep(-1); setOpen(false); }}>Send backward</button>
+          <button type="button" onClick={() => { onJump("back"); setOpen(false); }}>Send to back</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---- opacity slider popover ---- */
+
+function OpacityControl({ el, patch }: { el: Element; patch: (p: Partial<Element>) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  return (
+    <div className="ed-tmenuwrap" ref={ref}>
+      <button type="button" className="ed-tbtn" onClick={() => setOpen((v) => !v)} title="Opacity" aria-label="Opacity">
+        <svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="5.5" stroke="currentColor" fill="none" strokeWidth="1.4" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" opacity=".55" /></svg>
+      </button>
+      {open && (
+        <div className="ed-tmenu ed-opacitymenu">
+          <label>
+            Opacity
+            <span>{Math.round(el.opacity * 100)}%</span>
+          </label>
+          <input
+            type="range"
+            min={5}
+            max={100}
+            value={Math.round(el.opacity * 100)}
+            onChange={(e) => patch({ opacity: Number(e.target.value) / 100 } as Partial<Element>)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---- numeric position popover ---- */
+
+function PositionControl({ el, patch }: { el: Element; patch: (p: Partial<Element>) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const num = (key: "x" | "y" | "width" | "height" | "rotation", label: string) => (
+    <label className="ed-posfield" key={key}>
+      <span>{label}</span>
+      <input
+        type="number"
+        value={Math.round(el[key])}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          if (Number.isFinite(v)) patch({ [key]: v } as Partial<Element>);
+        }}
+      />
+    </label>
+  );
+  return (
+    <div className="ed-tmenuwrap" ref={ref}>
+      <button type="button" className="ed-tbtn" onClick={() => setOpen((v) => !v)} title="Position" aria-label="Position">
+        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 1.5v13M1.5 8h13" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /><circle cx="8" cy="8" r="2.6" stroke="currentColor" fill="none" strokeWidth="1.4" /></svg>
+      </button>
+      {open && (
+        <div className="ed-tmenu ed-posmenu">
+          {num("x", "X")}
+          {num("y", "Y")}
+          {num("width", "W")}
+          {num("height", "H")}
+          {num("rotation", "∠")}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---- text controls ---- */
 
 function TextControls({
   el,
@@ -108,11 +335,25 @@ function TextControls({
         type="button"
         className={`ed-tbtn ed-tbtn-bold ${el.fontWeight >= 600 ? "is-active" : ""}`}
         onClick={() => patch({ fontWeight: el.fontWeight >= 600 ? 400 : 700 } as Partial<Element>)}
-        title="Bold"
-        aria-label="Bold"
-        aria-pressed={el.fontWeight >= 600}
+        title="Bold" aria-label="Bold" aria-pressed={el.fontWeight >= 600}
       >
         B
+      </button>
+      <button
+        type="button"
+        className={`ed-tbtn ed-tbtn-italic ${el.italic ? "is-active" : ""}`}
+        onClick={() => patch({ italic: !el.italic } as Partial<Element>)}
+        title="Italic" aria-label="Italic" aria-pressed={Boolean(el.italic)}
+      >
+        I
+      </button>
+      <button
+        type="button"
+        className={`ed-tbtn ed-tbtn-underline ${el.underline ? "is-active" : ""}`}
+        onClick={() => patch({ underline: !el.underline } as Partial<Element>)}
+        title="Underline" aria-label="Underline" aria-pressed={Boolean(el.underline)}
+      >
+        U
       </button>
       <button type="button" className="ed-tbtn" onClick={cycleAlign} title={`Align: ${el.align}`} aria-label="Cycle alignment">
         <svg viewBox="0 0 16 16" width="14" height="14">
@@ -121,26 +362,8 @@ function TextControls({
           {el.align === "right" && <path d="M2.5 4h11M6.5 8h7M4.5 12h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />}
         </svg>
       </button>
-      <SwatchRow current={el.color} onPick={(color) => patch({ color } as Partial<Element>)} />
+      <ColorSwatches current={el.color} onPick={(color) => patch({ color } as Partial<Element>)} />
       <span className="ed-toolbar-sep" />
     </>
-  );
-}
-
-function SwatchRow({ current, onPick }: { current: string; onPick: (color: string) => void }) {
-  return (
-    <span className="ed-swatches" role="group" aria-label="Color">
-      {SWATCHES.map((color) => (
-        <button
-          key={color}
-          type="button"
-          className={`ed-swatch ${current === color ? "is-active" : ""}`}
-          style={{ background: color }}
-          onClick={() => onPick(color)}
-          aria-label={`Color ${color}`}
-          title={color}
-        />
-      ))}
-    </span>
   );
 }

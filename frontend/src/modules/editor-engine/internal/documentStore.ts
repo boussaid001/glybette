@@ -22,7 +22,8 @@ export type SaveState = "saved" | "dirty" | "saving" | "error";
 interface DocumentStoreState {
   doc: PresentationDocument | null;
   activePageId: string | null;
-  selectedId: string | null;
+  /** Multi-selection — order matters, the last entry is the "primary". */
+  selectedIds: string[];
   history: History;
   saveState: SaveState;
   revision: number;
@@ -32,15 +33,21 @@ interface DocumentStoreState {
   mutate: (fn: (doc: PresentationDocument) => PresentationDocument) => void;
   undo: () => void;
   redo: () => void;
-  select: (elementId: string | null) => void;
+  /** Replace or toggle the selection; additive = shift-click semantics. */
+  select: (elementIds: string[] | string | null, additive?: boolean) => void;
   setActivePage: (pageId: string) => void;
   setSaveState: (state: SaveState) => void;
+}
+
+/** Convenience selector — the primary (last-clicked) element id, or null. */
+export function selectPrimaryId(s: { selectedIds: string[] }): string | null {
+  return s.selectedIds[s.selectedIds.length - 1] ?? null;
 }
 
 export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
   doc: null,
   activePageId: null,
-  selectedId: null,
+  selectedIds: [],
   history: createHistory(),
   saveState: "saved",
   revision: 0,
@@ -49,7 +56,7 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
     set({
       doc,
       activePageId: doc.pages[0]?.id ?? null,
-      selectedId: null,
+      selectedIds: [],
       history: createHistory(),
       saveState: "saved",
       revision: 0,
@@ -59,7 +66,7 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
     set({
       doc: null,
       activePageId: null,
-      selectedId: null,
+      selectedIds: [],
       history: createHistory(),
       saveState: "saved",
       revision: 0,
@@ -88,7 +95,7 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
       history: result.history,
       revision: revision + 1,
       saveState: "dirty",
-      selectedId: null,
+      selectedIds: [],
     });
   },
 
@@ -102,12 +109,30 @@ export const useDocumentStore = create<DocumentStoreState>()((set, get) => ({
       history: result.history,
       revision: revision + 1,
       saveState: "dirty",
-      selectedId: null,
+      selectedIds: [],
     });
   },
 
-  select: (elementId) => set({ selectedId: elementId }),
-  setActivePage: (pageId) => set({ activePageId: pageId, selectedId: null }),
+  select: (elementIds, additive = false) => {
+    if (elementIds === null) {
+      set({ selectedIds: [] });
+      return;
+    }
+    const incoming = Array.isArray(elementIds) ? elementIds : [elementIds];
+    if (!additive) {
+      set({ selectedIds: incoming });
+      return;
+    }
+    const { selectedIds } = get();
+    const next = [...selectedIds];
+    for (const id of incoming) {
+      const index = next.indexOf(id);
+      if (index >= 0) next.splice(index, 1);
+      else next.push(id);
+    }
+    set({ selectedIds: next });
+  },
+  setActivePage: (pageId) => set({ activePageId: pageId, selectedIds: [] }),
   setSaveState: (saveState) => set({ saveState }),
 }));
 

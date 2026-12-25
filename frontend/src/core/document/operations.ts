@@ -186,6 +186,7 @@ export function findElement(
 
 export function serializeDocument(doc: PresentationDocument): string {
   return JSON.stringify({
+    v: 2,
     width: doc.width,
     height: doc.height,
     pages: doc.pages,
@@ -218,4 +219,179 @@ export function parsePayload(
   } catch {
     return createDocument(id, title);
   }
+}
+
+// ---- multi-element ops (phase A) ----
+
+/** Apply the same patch to several elements in one immutable pass. */
+export function updateElements(
+  doc: PresentationDocument,
+  pageId: string,
+  elementIds: readonly string[],
+  patch: Partial<Element>,
+): PresentationDocument {
+  const ids = new Set(elementIds);
+  return replacePage(doc, pageId, (p) => ({
+    ...p,
+    elements: p.elements.map((el) => (ids.has(el.id) ? ({ ...el, ...patch } as Element) : el)),
+  }));
+}
+
+export function removeElements(
+  doc: PresentationDocument,
+  pageId: string,
+  elementIds: readonly string[],
+): PresentationDocument {
+  const ids = new Set(elementIds);
+  return replacePage(doc, pageId, (p) => ({
+    ...p,
+    elements: p.elements.filter((el) => !ids.has(el.id)),
+  }));
+}
+
+/** Duplicate a set of elements; copies land offset and keep group structure. */
+export function duplicateElements(
+  doc: PresentationDocument,
+  pageId: string,
+  elementIds: readonly string[],
+): { doc: PresentationDocument; copies: Element[] } {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page) return { doc, copies: [] };
+  const ids = new Set(elementIds);
+  const groupMap = new Map<string, string>();
+  const copies: Element[] = page.elements
+    .filter((el) => ids.has(el.id))
+    .map((el) => {
+      let groupId = el.groupId;
+      if (groupId) {
+        if (!groupMap.has(groupId)) groupMap.set(groupId, newId());
+        groupId = groupMap.get(groupId);
+      }
+      return { ...el, id: newId(), x: el.x + 24, y: el.y + 24, groupId } as Element;
+    });
+  if (copies.length === 0) return { doc, copies };
+  return {
+    doc: replacePage(doc, pageId, (p) => ({ ...p, elements: [...p.elements, ...copies] })),
+    copies,
+  };
+}
+
+/** Z-order extremes: "front" = end of array, "back" = start. */
+export function reorderElementTo(
+  doc: PresentationDocument,
+  pageId: string,
+  elementId: string,
+  position: "front" | "back",
+): PresentationDocument {
+  return replacePage(doc, pageId, (p) => {
+    const index = p.elements.findIndex((el) => el.id === elementId);
+    if (index < 0) return p;
+    const elements = [...p.elements];
+    const [el] = elements.splice(index, 1);
+    if (position === "front") elements.push(el!);
+    else elements.unshift(el!);
+    return { ...p, elements };
+  });
+}
+
+/** Assign a fresh groupId to the given elements (2+). */
+export function groupElements(
+  doc: PresentationDocument,
+  pageId: string,
+  elementIds: readonly string[],
+): PresentationDocument {
+  if (elementIds.length < 2) return doc;
+  return updateElements(doc, pageId, elementIds, { groupId: newId() } as Partial<Element>);
+}
+
+/** Remove groupId from every member of the groups these elements belong to. */
+export function ungroupElements(
+  doc: PresentationDocument,
+  pageId: string,
+  elementIds: readonly string[],
+): PresentationDocument {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page) return doc;
+  const ids = new Set(elementIds);
+  const groups = new Set(
+    page.elements.filter((el) => ids.has(el.id) && el.groupId).map((el) => el.groupId),
+  );
+  if (groups.size === 0) return doc;
+  return replacePage(doc, pageId, (p) => ({
+    ...p,
+    elements: p.elements.map((el) => {
+      if (!el.groupId || !groups.has(el.groupId)) return el;
+      const { groupId: _drop, ...rest } = el;
+      return rest as Element;
+    }),
+  }));
+}
+
+/** Expand a selection to cover every member of any touched group. */
+export function expandToGroups(page: SlidePage, elementIds: readonly string[]): string[] {
+  const ids = new Set(elementIds);
+  const groups = new Set(
+    page.elements.filter((el) => ids.has(el.id) && el.groupId).map((el) => el.groupId),
+  );
+  if (groups.size === 0) return [...ids];
+  return page.elements
+    .filter((el) => ids.has(el.id) || (el.groupId !== undefined && groups.has(el.groupId)))
+    .map((el) => el.id);
+}
+
+// ---- page metadata ops ----
+
+export function setPageNotes(
+  doc: PresentationDocument,
+  pageId: string,
+  notes: string,
+): PresentationDocument {
+  return replacePage(doc, pageId, (p) => ({ ...p, notes }));
+}
+
+export function movePage(
+  doc: PresentationDocument,
+  pageId: string,
+  toIndex: number,
+): PresentationDocument {
+  const index = doc.pages.findIndex((p) => p.id === pageId);
+  if (index < 0) return doc;
+  const pages = [...doc.pages];
+  const [page] = pages.splice(index, 1);
+  pages.splice(Math.max(0, Math.min(toIndex, pages.length)), 0, page!);
+  return { ...doc, pages };
+}
+
+/** Scale the whole document to new dimensions — every element scales proportionally. */
+export function resizeDocument(
+  doc: PresentationDocument,
+  width: number,
+  height: number,
+): PresentationDocument {
+  const sx = width / doc.width;
+  const sy = height / doc.height;
+  const scale = (n: number, s: number) => Math.max(1, Math.round(n * s));
+  return {
+    ...doc,
+    width,
+    height,
+    pages: doc.pages.map((p) => ({
+      ...p,
+      elements: p.elements.map((el) => {
+        const next = {
+          ...el,
+          x: Math.round(el.x * sx),
+          y: Math.round(el.y * sy),
+          width: scale(el.width, sx),
+          height: scale(el.height, sy),
+        } as Element;
+        if (next.type === "text") {
+          // text scales with the gentler axis so type never overflows unexpectedly
+          const factor = Math.min(sx, sy);
+          return { ...next, fontSize: Math.max(6, Math.round((el as typeof next).fontSize * factor)) } as Element;
+        }
+        return next;
+      }),
+    })),
+  };
 }

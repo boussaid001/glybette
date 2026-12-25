@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type Konva from "konva";
 import {
-  duplicateElement,
+  duplicateElements,
+  expandToGroups,
   findElement,
-  removeElement,
+  groupElements,
+  removeElements,
+  reorderElement,
+  reorderElementTo,
   serializeDocument,
+  ungroupElements,
   updateElement,
+  newId,
 } from "@core/document";
-import type { TextElement } from "@core/document";
+import type { Element as DocElement, TextElement } from "@core/document";
+import { ContextMenu } from "./ContextMenu";
+import type { ContextMenuAction } from "./ContextMenu";
 import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
 import { SlideCanvas } from "./SlideCanvas";
@@ -36,10 +44,60 @@ export function EditorWorkspace({
   const revision = useDocumentStore((s) => s.revision);
   const [editing, setEditing] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; elementId: string | null } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportPageIndex, setExportPageIndex] = useState<number | null>(null);
   const exportStage = useRef<Konva.Stage | null>(null);
   const exportResolve = useRef<((png: string) => void) | null>(null);
+
+  // ---- clipboard: serialized into localStorage so paste survives reloads ----
+  const copySelection = () => {
+    const state = useDocumentStore.getState();
+    const page = state.doc?.pages.find((p) => p.id === state.activePageId);
+    if (!page) return;
+    const ids = new Set(state.selectedIds);
+    const payload = page.elements.filter((el) => ids.has(el.id));
+    if (payload.length) {
+      try {
+        localStorage.setItem("glybette-clipboard", JSON.stringify(payload));
+      } catch {
+        /* storage full — clipboard just stays stale */
+      }
+    }
+  };
+
+  const pasteClipboard = () => {
+    const state = useDocumentStore.getState();
+    const pageId = state.activePageId;
+    if (!state.doc || !pageId) return;
+    let elements: DocElement[] = [];
+    try {
+      elements = JSON.parse(localStorage.getItem("glybette-clipboard") ?? "[]") as DocElement[];
+    } catch {
+      return;
+    }
+    if (!Array.isArray(elements) || elements.length === 0) return;
+    const groupMap = new Map<string, string>();
+    const copies = elements.map((el) => {
+      let groupId = el.groupId;
+      if (groupId) {
+        if (!groupMap.has(groupId)) groupMap.set(groupId, newId());
+        groupId = groupMap.get(groupId);
+      }
+      return { ...el, id: newId(), x: el.x + 24, y: el.y + 24, groupId } as DocElement;
+    });
+    state.mutate((d) => {
+      const page = d.pages.find((p) => p.id === pageId);
+      if (!page) return d;
+      return {
+        ...d,
+        pages: d.pages.map((p) =>
+          p.id === pageId ? { ...p, elements: [...p.elements, ...copies] } : p,
+        ),
+      };
+    });
+    state.select(copies.map((c) => c.id));
+  };
 
   // ---- autosave: debounce revisions, save serialized payload ----
   useEffect(() => {
@@ -94,31 +152,71 @@ export function EditorWorkspace({
       }
       if (typing) return;
 
-      const { selectedId, activePageId } = state;
-      if (!selectedId) return;
+      const { selectedIds, activePageId } = state;
+      const page = state.doc.pages.find((p) => p.id === activePageId);
+      const key = e.key.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+
+      // clipboard + selection-wide shortcuts
+      if (mod && key === "a") {
+        e.preventDefault();
+        if (page) state.select(page.elements.filter((el) => !el.locked).map((el) => el.id));
+        return;
+      }
+      if (mod && key === "c" && selectedIds.length) {
+        copySelection();
+        return;
+      }
+      if (mod && key === "x" && selectedIds.length) {
+        copySelection();
+        state.mutate((d) => removeElements(d, activePageId, selectedIds));
+        state.select(null);
+        return;
+      }
+      if (mod && key === "v") {
+        e.preventDefault();
+        pasteClipboard();
+        return;
+      }
+      if (mod && key === "g" && selectedIds.length > 1 && !e.shiftKey) {
+        e.preventDefault();
+        state.mutate((d) => groupElements(d, activePageId, selectedIds));
+        return;
+      }
+      if (mod && key === "g" && e.shiftKey) {
+        e.preventDefault();
+        state.mutate((d) => ungroupElements(d, activePageId, selectedIds));
+        return;
+      }
+
+      if (!selectedIds.length) return;
 
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        state.mutate((d) => removeElement(d, activePageId, selectedId));
+        state.mutate((d) => removeElements(d, activePageId, selectedIds));
         state.select(null);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+      } else if (mod && key === "d") {
         e.preventDefault();
-        const { doc: next, element } = duplicateElement(state.doc, activePageId, selectedId);
-        if (element) {
+        const { doc: next, copies } = duplicateElements(state.doc, activePageId, selectedIds);
+        if (copies.length) {
           state.mutate(() => next);
-          state.select(element.id);
+          state.select(copies.map((c) => c.id));
         }
       } else if (e.key.startsWith("Arrow")) {
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
         const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
         const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
-        const el = findElement(state.doc, activePageId, selectedId);
-        if (el) {
-          state.mutate((d) =>
-            updateElement(d, activePageId, selectedId, { x: el.x + dx, y: el.y + dy }),
-          );
-        }
+        state.mutate((d) => {
+          let next = d;
+          for (const id of selectedIds) {
+            const el = findElement(next, activePageId, id);
+            if (el) {
+              next = updateElement(next, activePageId, id, { x: el.x + dx, y: el.y + dy });
+            }
+          }
+          return next;
+        });
       } else if (e.key === "Escape") {
         state.select(null);
       }
@@ -196,6 +294,56 @@ export function EditorWorkspace({
     }
   };
 
+  const menuActions = (elementId: string | null): ContextMenuAction[] => {
+    const state = useDocumentStore.getState();
+    const pageId = state.activePageId;
+    if (!pageId || !doc) return [];
+    const ids = state.selectedIds;
+    const page = doc.pages.find((p) => p.id === pageId);
+    const acts: ContextMenuAction[] = [];
+    if (elementId && ids.length) {
+      acts.push(
+        { id: "copy", label: "Copy", shortcut: "Ctrl+C", run: () => { copySelection(); } },
+        { id: "cut", label: "Cut", shortcut: "Ctrl+X", run: () => {
+          copySelection();
+          state.mutate((d) => removeElements(d, pageId, ids));
+          state.select(null);
+        } },
+        { id: "duplicate", label: "Duplicate", shortcut: "Ctrl+D", run: () => {
+          const { doc: next, copies } = duplicateElements(doc, pageId, ids);
+          if (copies.length) {
+            state.mutate(() => next);
+            state.select(copies.map((c) => c.id));
+          }
+        } },
+        { id: "sep1", label: "", separator: true, run: () => undefined },
+        { id: "front", label: "Bring to front", run: () => state.mutate((d) => reorderElementTo(d, pageId, ids[ids.length - 1]!, "front")) },
+        { id: "forward", label: "Bring forward", run: () => state.mutate((d) => reorderElement(d, pageId, ids[ids.length - 1]!, 1)) },
+        { id: "backward", label: "Send backward", run: () => state.mutate((d) => reorderElement(d, pageId, ids[ids.length - 1]!, -1)) },
+        { id: "back", label: "Send to back", run: () => state.mutate((d) => reorderElementTo(d, pageId, ids[ids.length - 1]!, "back")) },
+      );
+      if (ids.length > 1) {
+        acts.push({ id: "group", label: "Group", shortcut: "Ctrl+G", run: () => state.mutate((d) => groupElements(d, pageId, ids)) });
+      }
+      if (page && expandToGroups(page, ids).length !== ids.length || (page?.elements.some((el) => ids.includes(el.id) && el.groupId))) {
+        acts.push({ id: "ungroup", label: "Ungroup", shortcut: "Ctrl+Shift+G", run: () => state.mutate((d) => ungroupElements(d, pageId, ids)) });
+      }
+      acts.push(
+        { id: "sep2", label: "", separator: true, run: () => undefined },
+        { id: "delete", label: "Delete", shortcut: "Del", danger: true, run: () => {
+          state.mutate((d) => removeElements(d, pageId, ids));
+          state.select(null);
+        } },
+      );
+    } else {
+      acts.push({ id: "paste", label: "Paste", shortcut: "Ctrl+V", run: () => pasteClipboard() });
+      if (page && page.elements.length) {
+        acts.push({ id: "selectall", label: "Select all", shortcut: "Ctrl+A", run: () => state.select(page.elements.filter((el) => !el.locked).map((el) => el.id)) });
+      }
+    }
+    return acts;
+  };
+
   const presentIndex = doc
     ? Math.max(0, doc.pages.findIndex((p) => p.id === useDocumentStore.getState().activePageId))
     : 0;
@@ -219,7 +367,10 @@ export function EditorWorkspace({
       <div className="ed-main">
         <Sidebar />
         <div className="ed-stage-area">
-          <SlideCanvas onEditText={(el) => setEditing(el.id)} />
+          <SlideCanvas
+            onEditText={(el) => setEditing(el.id)}
+            onContextMenu={(x, y, elementId) => setMenu({ x, y, elementId })}
+          />
           <FloatingToolbar />
           {editingElement && editingElement.type === "text" && (
             <TextEditorOverlay
@@ -239,6 +390,14 @@ export function EditorWorkspace({
         </div>
       </div>
       <Filmstrip />
+      {menu && doc && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          actions={menuActions(menu.elementId)}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {presenting && <PresentMode startIndex={presentIndex} onExit={() => setPresenting(false)} />}
       {exportPageIndex !== null && (
         <div className="ed-export-hidden" aria-hidden="true">
