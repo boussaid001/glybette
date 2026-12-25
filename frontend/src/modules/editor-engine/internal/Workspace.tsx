@@ -25,6 +25,12 @@ import { Filmstrip } from "./Filmstrip";
 import { FloatingToolbar } from "./FloatingToolbar";
 import { PresentMode } from "./PresentMode";
 import { PagePreview } from "./PagePreview";
+import { BottomBar } from "./BottomBar";
+import { NotesPanel } from "./NotesPanel";
+import { GridView } from "./GridView";
+import { TimerWidget } from "./TimerWidget";
+import { ShortcutsHelp } from "./ShortcutsHelp";
+import { ShareDialog } from "./ShareDialog";
 
 /**
  * The full editor workspace — topbar, sidebar, canvas, filmstrip. Owns the
@@ -36,9 +42,18 @@ import { PagePreview } from "./PagePreview";
 export function EditorWorkspace({
   persist,
   onExit,
+  onToggleShare,
+  onDelete,
+  onDuplicate,
+  initialShareToken = null,
 }: {
   persist: (title: string, data: string) => Promise<void>;
   onExit: () => void;
+  /** Toggles the public link; resolves to the token ("" when disabled). */
+  onToggleShare: (enable: boolean) => Promise<string>;
+  onDelete: () => void;
+  onDuplicate: () => void;
+  initialShareToken?: string | null;
 }) {
   const doc = useDocumentStore((s) => s.doc);
   const revision = useDocumentStore((s) => s.revision);
@@ -46,6 +61,11 @@ export function EditorWorkspace({
   const [presenting, setPresenting] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; elementId: string | null } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [gridOpen, setGridOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [exportPageIndex, setExportPageIndex] = useState<number | null>(null);
   const exportStage = useRef<Konva.Stage | null>(null);
   const exportResolve = useRef<((png: string) => void) | null>(null);
@@ -221,8 +241,20 @@ export function EditorWorkspace({
         state.select(null);
       }
     };
+    const onHelpKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const typing =
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable;
+      if (!typing && e.key === "?") setShortcutsOpen((v) => !v);
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onHelpKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onHelpKey);
+    };
   }, []);
 
   // ---- export rasterizer: hidden PagePreview, stage.toDataURL at full res ----
@@ -361,8 +393,16 @@ export function EditorWorkspace({
       <Topbar
         onExit={onExit}
         onPresent={() => setPresenting(true)}
+        onPresentFullscreen={() => {
+          setPresenting(true);
+          void document.documentElement.requestFullscreen?.().catch(() => undefined);
+        }}
         onExportPng={() => void exportPng()}
         onExportPdf={() => void exportPdf()}
+        onShare={() => setShareOpen(true)}
+        onDelete={onDelete}
+        onDuplicate={onDuplicate}
+        onShowShortcuts={() => setShortcutsOpen(true)}
       />
       <div className="ed-main">
         <Sidebar />
@@ -387,9 +427,19 @@ export function EditorWorkspace({
               onCancel={() => setEditing(null)}
             />
           )}
+          {notesOpen && <NotesPanel />}
         </div>
       </div>
       <Filmstrip />
+      <BottomBar
+        notesOpen={notesOpen}
+        onToggleNotes={() => setNotesOpen((v) => !v)}
+        gridOpen={gridOpen}
+        onToggleGrid={() => setGridOpen((v) => !v)}
+        timerOpen={timerOpen}
+        onToggleTimer={() => setTimerOpen((v) => !v)}
+        onShowShortcuts={() => setShortcutsOpen(true)}
+      />
       {menu && doc && (
         <ContextMenu
           x={menu.x}
@@ -413,6 +463,16 @@ export function EditorWorkspace({
         </div>
       )}
       {exporting && <div className="ed-exporting">Preparing export…</div>}
+      {gridOpen && <GridView onClose={() => setGridOpen(false)} />}
+      {timerOpen && <TimerWidget onClose={() => setTimerOpen(false)} />}
+      {shortcutsOpen && <ShortcutsHelp onClose={() => setShortcutsOpen(false)} />}
+      {shareOpen && (
+        <ShareDialog
+          shareToken={initialShareToken}
+          onToggle={onToggleShare}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </div>
   );
 }

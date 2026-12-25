@@ -108,7 +108,7 @@ export type DocumentMeta = {
   updatedAt: string;
 };
 
-export type DocumentFull = DocumentMeta & { data: string };
+export type DocumentFull = DocumentMeta & { data: string; shareToken?: string };
 
 export async function listDocuments(): Promise<DocumentMeta[]> {
   const res = await fetch(`${API}/documents?limit=50`, { credentials: "include" });
@@ -147,4 +147,19 @@ export function updateDocument(id: string, body: { title: string; data: string }
 
 export function deleteDocument(id: string) {
   return request<void>("DELETE", `/documents/${id}`);
+}
+
+// ---- sharing ----
+
+export async function shareDocument(id: string, enable: boolean): Promise<string> {
+  const data = await request<{ shareToken: string }>("PUT", `/documents/${id}/share`, { enable });
+  return data.shareToken;
+}
+
+/** Public — no credentials, the share token is the capability. */
+export async function getSharedDocument(token: string): Promise<DocumentFull> {
+  const res = await fetch(`${API}/shared/${token}`);
+  if (!res.ok) throw new ApiError("Shared design not found", res.status);
+  const data = (await res.json()) as { document: DocumentFull };
+  return data.document;
 }

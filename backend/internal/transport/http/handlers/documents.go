@@ -21,20 +21,21 @@ func NewDocumentHandler(svc *service.DocumentService) *DocumentHandler {
 }
 
 type documentDTO struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	Type      string `json:"type"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
-	Data      string `json:"data,omitempty"`
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Type       string `json:"type"`
+	Width      int    `json:"width"`
+	Height     int    `json:"height"`
+	Data       string `json:"data,omitempty"`
+	ShareToken string `json:"shareToken,omitempty"`
+	CreatedAt  string `json:"createdAt"`
+	UpdatedAt  string `json:"updatedAt"`
 }
 
-func documentDTOOf(id, title, typ string, width, height int, data string, created, updated time.Time) documentDTO {
+func documentDTOFrom(id, title, typ string, width, height int, data, shareToken string, created, updated time.Time) documentDTO {
 	return documentDTO{
 		ID: id, Title: title, Type: typ, Width: width, Height: height,
-		Data: data,
+		Data: data, ShareToken: shareToken,
 		CreatedAt: created.UTC().Format(time.RFC3339),
 		UpdatedAt: updated.UTC().Format(time.RFC3339),
 	}
@@ -76,7 +77,7 @@ func (h *DocumentHandler) List(c *gin.Context) {
 	}
 	out := make([]documentDTO, 0, len(docs))
 	for _, d := range docs {
-		out = append(out, documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.CreatedAt, d.UpdatedAt))
+		out = append(out, documentDTOFrom(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.ShareToken, d.CreatedAt, d.UpdatedAt))
 	}
 	c.JSON(http.StatusOK, gin.H{"documents": out})
 }
@@ -100,7 +101,7 @@ func (h *DocumentHandler) Create(c *gin.Context) {
 		documentError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.CreatedAt, d.UpdatedAt)})
+	c.JSON(http.StatusCreated, gin.H{"document": documentDTOFrom(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.ShareToken, d.CreatedAt, d.UpdatedAt)})
 }
 
 func (h *DocumentHandler) Get(c *gin.Context) {
@@ -109,7 +110,7 @@ func (h *DocumentHandler) Get(c *gin.Context) {
 		documentError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.CreatedAt, d.UpdatedAt)})
+	c.JSON(http.StatusOK, gin.H{"document": documentDTOFrom(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.ShareToken, d.CreatedAt, d.UpdatedAt)})
 }
 
 type updateDocumentBody struct {
@@ -128,7 +129,7 @@ func (h *DocumentHandler) Update(c *gin.Context) {
 		documentError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.CreatedAt, d.UpdatedAt)})
+	c.JSON(http.StatusOK, gin.H{"document": documentDTOFrom(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.ShareToken, d.CreatedAt, d.UpdatedAt)})
 }
 
 type shareDocumentBody struct {
@@ -159,7 +160,7 @@ func (h *DocumentHandler) PublicView(c *gin.Context) {
 		documentError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.CreatedAt, d.UpdatedAt)})
+	c.JSON(http.StatusOK, gin.H{"document": documentDTOFrom(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.ShareToken, d.CreatedAt, d.UpdatedAt)})
 }
 
 func (h *DocumentHandler) Delete(c *gin.Context) {
