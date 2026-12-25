@@ -13,6 +13,15 @@
   --accent-deep: #7a9a00;
   --violet: #8b5cf6;
 
+  /* legacy aliases — components written against these resolve through the
+     real tokens, so one theme switch recolors everything */
+  --ed-bg: var(--bg-page);
+  --ed-chrome: var(--bg-rail);
+  --ed-panel: var(--bg-card);
+  --ed-border: var(--line);
+  --ed-text: var(--text);
+  --ed-text-dim: var(--text-2);
+
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -21,6 +30,17 @@
   background: var(--bg-page);
   color: var(--text);
   font-family: var(--font-body, "Inter", system-ui, sans-serif);
+}
+
+/* ---------- light theme — same layout, paper-bright tokens ---------- */
+.ed-root[data-theme="light"] {
+  --bg-page: #eef0f4;
+  --bg-rail: #fafbfc;
+  --bg-card: #ffffff;
+  --bg-input: #eceef2;
+  --text: #17181d;
+  --text-2: rgba(23, 24, 29, 0.62);
+  --line: rgba(23, 24, 29, 0.14);
 }
 
 /* ---------- topbar ---------- */

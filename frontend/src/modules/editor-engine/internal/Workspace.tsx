@@ -125,6 +125,9 @@ export function EditorWorkspace({
     broadcastPresence({ selection: selectedForPresence });
   }, [selectedForPresence]);
 
+  const [theme] = useState<"dark" | "light">(() =>
+    localStorage.getItem("glybette-theme") === "light" ? "light" : "dark",
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; elementId: string | null } | null>(null);
@@ -610,7 +613,7 @@ export function EditorWorkspace({
     : undefined;
 
   return (
-    <div className="ed-root">
+    <div className="ed-root" data-theme={theme}>
       <Topbar
         onExit={onExit}
         onPresent={() => setPresenting(true)}
