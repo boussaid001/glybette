@@ -35,8 +35,15 @@ describe("googleFontsUrl", () => {
     expect(url!.match(/family=Poppins/g)!.length).toBe(1);
   });
 
-  it("skips unknown families silently", () => {
-    expect(googleFontsUrl(["NotAFont"])).toBeNull();
+  it("loads unknown families through the generic param — they are Google library fonts", () => {
+    expect(googleFontsUrl(["ABeeZee"])).toBe(
+      "https://fonts.googleapis.com/css2?family=ABeeZee&display=swap",
+    );
+  });
+
+  it("encodes spaces in library family names", () => {
+    const url = googleFontsUrl(["Open Sauce One"]);
+    expect(url).toContain("family=Open+Sauce+One");
   });
 });
 

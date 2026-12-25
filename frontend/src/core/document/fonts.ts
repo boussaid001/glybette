@@ -54,7 +54,13 @@ export function findFont(family: string): FontEntry | undefined {
 /** All Google families in one stylesheet URL — batching beats per-font links. */
 export function googleFontsUrl(families: readonly string[]): string | null {
   const params = families
-    .map((family) => findFont(family)?.google)
+    .map((family) => {
+      const entry = findFont(family);
+      if (entry) return entry.google ?? null; // curated system fonts never hit the network
+      // families outside the curated catalog come from the full Google Fonts
+      // library — the generic family param loads their default weights
+      return family.replace(/ /g, "+");
+    })
     .filter((g): g is string => Boolean(g));
   if (params.length === 0) return null;
   const unique = [...new Set(params)];

@@ -1428,7 +1428,7 @@
   align-items: center;
   gap: 10px;
 }
-.ed-effectsmenu button.is-current { color: #c3f26a; }
+.ed-effectsmenu button.is-current { color: var(--violet); font-weight: 600; }
 .ed-fx-sample {
   font-size: 15px;
   font-weight: 700;
@@ -1438,8 +1438,8 @@
 }
 .ed-fx-shadow { text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.6); }
 .ed-fx-lift { text-shadow: 0 5px 8px rgba(0, 0, 0, 0.55); }
-.ed-fx-outline { -webkit-text-stroke: 1px currentColor; color: transparent; }
-.ed-fx-hollow { color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.85); }
+.ed-fx-outline { -webkit-text-stroke: 1.2px var(--text); color: transparent; }
+.ed-fx-hollow { color: transparent; -webkit-text-stroke: 1px var(--text-2); }
 .ed-fx-background { background: #c3f26a; color: #17171c; border-radius: 3px; padding: 0 3px; }
 
 /* strikethrough button glyph */
@@ -1958,7 +1958,7 @@
 
 /* animation menu in toolbar */
 .ed-animmenu { min-width: 170px; }
-.ed-animmenu .is-current { color: #c3f26a; }
+.ed-animmenu .is-current { color: var(--violet); font-weight: 600; }
 .ed-animmenu hr {
   border: 0;
   border-top: 1px solid var(--line);
@@ -2808,3 +2808,9 @@ img.ed-share-collab-avatar { object-fit: cover; }
 
 /* the template library needs a wider shelf — two useful-sized columns */
 .ed-panel.ed-panel-templates { width: 372px; }
+.ed-fontmenu-more {
+  padding: 8px 10px;
+  font-size: 10.5px;
+  color: var(--text-2);
+  text-align: center;
+}

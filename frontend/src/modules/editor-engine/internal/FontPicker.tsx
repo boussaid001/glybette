@@ -1,20 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FONT_CATALOG } from "@core/document";
 import type { Element, TextElement } from "@core/document";
-import { googleFontsUrl } from "@core/document";
+import { loadFontCatalog, preloadFontPreviews, ensureFontLoaded } from "./fontCatalog";
+import type { CatalogEntry } from "./fontCatalog";
 
-const CATEGORY_LABEL: Record<string, string> = {
-  sans: "Sans serif",
-  serif: "Serif",
-  display: "Display",
-  handwriting: "Handwriting",
-  mono: "Monospace",
-};
+const PAGE_SIZE = 60;
 
 /**
- * Canva's font dropdown — search field on top, families rendered in their
- * own typeface, grouped by category. Preview fonts lazy-load in small
- * batches as the menu scrolls into them.
+ * Font dropdown backed by the full Google Fonts catalog (~1800 families,
+ * proxied through the backend). Search is the primary interface at this
+ * scale; rows render in their own typeface, preview fonts batch-loading
+ * slice by slice as the list scrolls.
  */
 export function FontPicker({
   el,
@@ -25,7 +20,10 @@ export function FontPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const ref = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -36,34 +34,50 @@ export function FontPicker({
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
-  // preload the whole catalog once opened — fonts are small, and a picker
-  // that shows wrong typefaces is useless. One batched stylesheet.
   useEffect(() => {
     if (!open) return;
-    const url = googleFontsUrl(FONT_CATALOG.map((f) => f.family));
-    if (!url) return;
-    const id = "ed-fontcatalog";
-    if (document.getElementById(id)) return;
-    const link = document.createElement("link");
-    link.id = id;
-    link.rel = "stylesheet";
-    link.href = url;
-    document.head.appendChild(link);
+    let alive = true;
+    void loadFontCatalog().then((entries) => {
+      if (alive) setCatalog(entries);
+    });
+    return () => {
+      alive = false;
+    };
   }, [open]);
 
   const filtered = useMemo(() => {
+    if (!catalog) return [];
     const q = query.trim().toLowerCase();
-    const list = q
-      ? FONT_CATALOG.filter((f) => f.family.toLowerCase().includes(q))
-      : [...FONT_CATALOG];
-    const groups = new Map<string, typeof FONT_CATALOG[number][]>();
-    for (const f of list) {
-      const arr = groups.get(f.category) ?? [];
-      arr.push(f);
-      groups.set(f.category, arr);
+    if (!q) return catalog;
+    return catalog.filter((f) => f.family.toLowerCase().includes(q));
+  }, [catalog, query]);
+
+  const visible = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
+
+  // batch-load preview typefaces for the rows actually rendered
+  useEffect(() => {
+    if (!open || visible.length === 0) return;
+    preloadFontPreviews(visible.slice(0, 40).map((f) => f.family));
+  }, [open, visible]);
+
+  // the current font must render correctly in the picker button + canvas
+  useEffect(() => {
+    if (open && el.fontFamily) ensureFontLoaded(el.fontFamily);
+  }, [open, el.fontFamily]);
+
+  const onScroll = () => {
+    const node = listRef.current;
+    if (!node) return;
+    if (node.scrollTop + node.clientHeight > node.scrollHeight - 240) {
+      setLimit((cur) => (cur < filtered.length ? cur + PAGE_SIZE : cur));
     }
-    return groups;
-  }, [query]);
+  };
+
+  const onQuery = (value: string) => {
+    setQuery(value);
+    setLimit(PAGE_SIZE);
+    listRef.current?.scrollTo({ top: 0 });
+  };
 
   return (
     <div className="ed-tmenuwrap" ref={ref}>
@@ -84,35 +98,37 @@ export function FontPicker({
         <div className="ed-fontmenu" role="listbox" aria-label="Fonts">
           <input
             className="ed-fontmenu-search"
-            placeholder="Search fonts"
+            placeholder="Search all fonts"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => onQuery(e.target.value)}
             autoFocus
           />
-          <div className="ed-fontmenu-list">
-            {[...filtered.entries()].map(([category, fonts]) => (
-              <div key={category}>
-                <div className="ed-fontmenu-cat">{CATEGORY_LABEL[category]}</div>
-                {fonts.map((f) => (
-                  <button
-                    key={f.family}
-                    type="button"
-                    role="option"
-                    aria-selected={el.fontFamily === f.family}
-                    className={`ed-fontmenu-item${el.fontFamily === f.family ? " is-current" : ""}`}
-                    style={{ fontFamily: f.family }}
-                    onClick={() => {
-                      patch({ fontFamily: f.family } as Partial<Element>);
-                      setOpen(false);
-                      setQuery("");
-                    }}
-                  >
-                    {f.family}
-                  </button>
-                ))}
-              </div>
+          <div className="ed-fontmenu-list" ref={listRef} onScroll={onScroll}>
+            {catalog === null && <div className="ed-fontmenu-empty">Loading the font library…</div>}
+            {visible.map((f) => (
+              <button
+                key={f.family}
+                type="button"
+                role="option"
+                aria-selected={el.fontFamily === f.family}
+                className={`ed-fontmenu-item${el.fontFamily === f.family ? " is-current" : ""}`}
+                style={{ fontFamily: f.family }}
+                onClick={() => {
+                  ensureFontLoaded(f.family);
+                  patch({ fontFamily: f.family } as Partial<Element>);
+                  setOpen(false);
+                  setQuery("");
+                }}
+              >
+                {f.family}
+              </button>
             ))}
-            {filtered.size === 0 && <div className="ed-fontmenu-empty">No fonts match “{query}”</div>}
+            {catalog !== null && filtered.length === 0 && (
+              <div className="ed-fontmenu-empty">No fonts match “{query}”</div>
+            )}
+            {catalog !== null && filtered.length > visible.length && (
+              <div className="ed-fontmenu-more">{filtered.length - visible.length} more — keep scrolling</div>
+            )}
           </div>
         </div>
       )}

@@ -29,6 +29,7 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 	vh := handlers.NewVersionHandler(versions, docs)
 	ch := handlers.NewCommentHandler(comments)
 	co := handlers.NewCollabHandler(collabs)
+	fh := handlers.NewFontsHandler(service.NewFontService())
 	hub := handlers.NewCollabHub()
 	parseAccess := func(raw string) (string, error) {
 		claims, err := issuer.Parse(raw)
@@ -44,6 +45,8 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 		api.GET("/shared/:token", dh.PublicView)
 		// Media bytes are public-by-unguessable-id so shared decks render.
 		api.GET("/media/:id", uh.Serve)
+		// Font catalog is public reference data, proxied server-side.
+		api.GET("/fonts", fh.List)
 
 		api.GET("/health", func(c *gin.Context) {
 			c.JSON(200, gin.H{"status": "ok"})
