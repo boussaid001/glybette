@@ -13,7 +13,7 @@ import (
 	mw "glybette.com/backend/internal/transport/http/middleware"
 )
 
-func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, issuer token.Issuer) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, brandKits *service.BrandKitService, issuer token.Issuer) *gin.Engine {
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -25,6 +25,7 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 	h := handlers.NewAuthHandler(cfg, auth)
 	dh := handlers.NewDocumentHandler(docs)
 	uh := handlers.NewUploadHandler(uploads)
+	bh := handlers.NewBrandKitHandler(brandKits)
 
 	api := r.Group("/api/v1")
 	{
@@ -70,6 +71,8 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			authed.DELETE("/documents/:id", dh.Delete)
 			authed.PUT("/documents/:id/share", dh.Share)
 
+			authed.GET("/brand-kit", bh.Get)
+			authed.PUT("/brand-kit", bh.Put)
 			authed.POST("/uploads", uh.Upload)
 			authed.GET("/uploads", uh.List)
 			authed.DELETE("/uploads/:id", uh.Delete)

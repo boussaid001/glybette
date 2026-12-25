@@ -201,3 +201,20 @@ export async function uploadFile(file: File): Promise<UploadMeta> {
 export function deleteUpload(id: string) {
   return request<void>("DELETE", `/uploads/${id}`);
 }
+
+export type BrandKit = {
+  colors: string[];
+  displayFont: string;
+  bodyFont: string;
+  logoUploadIds: string[];
+};
+
+export async function getBrandKit(): Promise<BrandKit> {
+  const res = await request<{ brandKit: BrandKit }>("GET", "/brand-kit");
+  return res.brandKit;
+}
+
+export async function putBrandKit(kit: BrandKit): Promise<BrandKit> {
+  const res = await request<{ brandKit: BrandKit }>("PUT", "/brand-kit", kit);
+  return res.brandKit;
+}

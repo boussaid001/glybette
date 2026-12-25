@@ -1,27 +1,25 @@
-import { useMemo, useState } from "react";
-import {
-  addElement,
-  addPage,
-  insertPage,
-  newId,
-  LAYOUTS,
-  PRESENTATION_HEIGHT,
-  PRESENTATION_WIDTH,
-} from "@core/document";
+import { useState } from "react";
+import { addElement, addPage, newId } from "@core/document";
 import type { ShapeKind, TextElement } from "@core/document";
 import { useDocumentStore } from "./documentStore";
 import { UploadsPanel } from "./UploadsPanel";
 import { ElementsExtras } from "./ElementsPanelContent";
+import { TemplatesPanel } from "./TemplatesPanel";
 import type { UploadsApi } from "./UploadsPanel";
-import { PagePreview } from "./PagePreview";
+import { BrandPanel } from "./BrandPanel";
+import { ProjectsPanel } from "./ProjectsPanel";
+import type { ProjectsApi } from "./ProjectsPanel";
+import type { ComponentProps } from "react";
 
-type Tab = "templates" | "elements" | "text" | "uploads";
+type Tab = "templates" | "elements" | "text" | "uploads" | "brand" | "projects";
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "templates", label: "Design", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
   { id: "elements", label: "Elements", icon: "M12 3l3.5 6h-7zM7 15a3.5 3.5 0 1 0 0-.01M14 12h6v6h-6z" },
   { id: "text", label: "Text", icon: "M5 5h14v3H5zM10.5 5h3v14h-3z" },
   { id: "uploads", label: "Uploads", icon: "M12 16V7m0 0-3.5 3.5M12 7l3.5 3.5M5 19h14" },
+  { id: "brand", label: "Brand", icon: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1-2.5S12 16 13.5 16H17a4 4 0 0 0 4-4c0-5-4-9-9-9Z" },
+  { id: "projects", label: "Projects", icon: "M3 5a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" },
 ];
 
 const SHAPE_PRESETS: { kind: ShapeKind; label: string; fill: string; cornerRadius?: number }[] = [
@@ -75,31 +73,6 @@ function insertText(preset: (typeof TEXT_PRESETS)[number]) {
   select(el.id);
 }
 
-function TemplatesPanel() {
-  const previews = useMemo(
-    () => LAYOUTS.map((layout) => ({ layout, page: layout.build() })),
-    [],
-  );
-  const insert = (index: number) => {
-    const { activePageId, mutate, setActivePage } = useDocumentStore.getState();
-    const page = LAYOUTS[index]!.build();
-    mutate((d) => insertPage(d, page, activePageId ?? undefined));
-    setActivePage(page.id);
-  };
-  return (
-    <div className="ed-panel-list">
-      <p className="ed-panel-hint">Designed slides — click to insert after the current page.</p>
-      {previews.map(({ layout, page }, i) => (
-        <button key={layout.id} type="button" className="ed-template" onClick={() => insert(i)}>
-          <span className="ed-template-art">
-            <PagePreview page={page} width={188} docWidth={PRESENTATION_WIDTH} docHeight={PRESENTATION_HEIGHT} />
-          </span>
-          <span className="ed-template-name">{layout.name}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function ElementsPanel() {
   return (
@@ -150,7 +123,17 @@ function TextPanel() {
   );
 }
 
-export function Sidebar({ uploadsApi }: { uploadsApi: UploadsApi }) {
+export function Sidebar({
+  uploadsApi,
+  brandApi,
+  projectsApi,
+  currentDocumentId,
+}: {
+  uploadsApi: UploadsApi;
+  brandApi: ComponentProps<typeof BrandPanel>["api"];
+  projectsApi: ProjectsApi;
+  currentDocumentId: string | null;
+}) {
   const [tab, setTab] = useState<Tab | null>("templates");
   const toggle = (id: Tab) => setTab((cur) => (cur === id ? null : id));
   const addBlankPage = () => {
@@ -194,6 +177,8 @@ export function Sidebar({ uploadsApi }: { uploadsApi: UploadsApi }) {
           {tab === "elements" && <ElementsPanel />}
           {tab === "text" && <TextPanel />}
           {tab === "uploads" && <UploadsPanel api={uploadsApi} />}
+          {tab === "brand" && <BrandPanel api={brandApi} uploadsApi={uploadsApi} />}
+          {tab === "projects" && <ProjectsPanel api={projectsApi} currentDocumentId={currentDocumentId} />}
         </aside>
       )}
     </div>

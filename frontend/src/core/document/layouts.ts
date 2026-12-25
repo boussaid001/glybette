@@ -58,6 +58,7 @@ function page(background: string, elements: SlidePage["elements"]): SlidePage {
 export type Layout = {
   readonly id: string;
   readonly name: string;
+  readonly family?: string;
   readonly build: () => SlidePage;
 };
 

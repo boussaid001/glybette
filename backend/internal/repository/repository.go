@@ -47,6 +47,12 @@ type DocumentRepository interface {
 	SetShareToken(ctx context.Context, id, token string) error
 }
 
+// BrandKitRepository is the persistence port for per-user brand kits.
+type BrandKitRepository interface {
+	BrandKitByUser(ctx context.Context, userID string) (*domain.BrandKit, error)
+	UpsertBrandKit(ctx context.Context, kit *domain.BrandKit) error
+}
+
 // UploadRepository is the persistence port for user media metadata.
 type UploadRepository interface {
 	CreateUpload(ctx context.Context, u *domain.Upload) error

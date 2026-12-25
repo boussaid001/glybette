@@ -3,6 +3,7 @@
 package sqlite
 
 import (
+	"encoding/json"
 	"context"
 	"database/sql"
 	"errors"
@@ -96,6 +97,15 @@ CREATE TABLE IF NOT EXISTS uploads (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_uploads_owner ON uploads(owner_id, created_at);
+
+CREATE TABLE IF NOT EXISTS brand_kits (
+  user_id      TEXT PRIMARY KEY REFERENCES users(id),
+  colors       TEXT NOT NULL DEFAULT '[]',
+  display_font TEXT NOT NULL DEFAULT '',
+  body_font    TEXT NOT NULL DEFAULT '',
+  logo_ids     TEXT NOT NULL DEFAULT '[]',
+  updated_at   TEXT NOT NULL
+);
 `)
 	if err != nil {
 		return err
@@ -466,4 +476,46 @@ func (s *Store) DeleteUpload(ctx context.Context, id string) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func scanBrandKit(row *sql.Row) (*domain.BrandKit, error) {
+	var kit domain.BrandKit
+	var colors, logos, updated string
+	err := row.Scan(&kit.UserID, &colors, &kit.DisplayFont, &kit.BodyFont, &logos, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	kit.Colors = []string{}
+	kit.LogoUploadIDs = []string{}
+	_ = json.Unmarshal([]byte(colors), &kit.Colors)
+	_ = json.Unmarshal([]byte(logos), &kit.LogoUploadIDs)
+	kit.UpdatedAt, _ = time.Parse(rfc, updated)
+	return &kit, nil
+}
+
+func (s *Store) BrandKitByUser(ctx context.Context, userID string) (*domain.BrandKit, error) {
+	return scanBrandKit(s.db.QueryRowContext(ctx,
+		`SELECT user_id,colors,display_font,body_font,logo_ids,updated_at
+		 FROM brand_kits WHERE user_id = ?`, userID))
+}
+
+func (s *Store) UpsertBrandKit(ctx context.Context, kit *domain.BrandKit) error {
+	now := time.Now().UTC().Format(rfc)
+	kit.UpdatedAt, _ = time.Parse(rfc, now)
+	colors, _ := json.Marshal(kit.Colors)
+	logos, _ := json.Marshal(kit.LogoUploadIDs)
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO brand_kits (user_id,colors,display_font,body_font,logo_ids,updated_at)
+VALUES (?,?,?,?,?,?)
+ON CONFLICT(user_id) DO UPDATE SET
+  colors = excluded.colors,
+  display_font = excluded.display_font,
+  body_font = excluded.body_font,
+  logo_ids = excluded.logo_ids,
+  updated_at = excluded.updated_at`,
+		kit.UserID, string(colors), kit.DisplayFont, kit.BodyFont, string(logos), now)
+	return err
 }

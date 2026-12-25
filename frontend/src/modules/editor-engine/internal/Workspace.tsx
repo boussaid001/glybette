@@ -35,6 +35,9 @@ import { useFontLoader } from "./useFontLoader";
 import { BackgroundChip } from "./BackgroundChip";
 import { CropDialog } from "./CropDialog";
 import type { UploadsApi } from "./UploadsPanel";
+import type { BrandPanel } from "./BrandPanel";
+import type { ProjectsApi } from "./ProjectsPanel";
+import type { ComponentProps } from "react";
 import { ExportDialog } from "./ExportDialog";
 import type { ExportOptions } from "./ExportDialog";
 import { exportPptx } from "./exportPptx";
@@ -57,6 +60,9 @@ export function EditorWorkspace({
   onDuplicate,
   initialShareToken = null,
   uploadsApi,
+  brandApi,
+  projectsApi,
+  currentDocumentId = null,
 }: {
   persist: (title: string, data: string) => Promise<void>;
   onExit: () => void;
@@ -66,6 +72,9 @@ export function EditorWorkspace({
   onDuplicate: () => void;
   initialShareToken?: string | null;
   uploadsApi: UploadsApi;
+  brandApi: ComponentProps<typeof BrandPanel>["api"];
+  projectsApi: ProjectsApi;
+  currentDocumentId?: string | null;
 }) {
   const doc = useDocumentStore((s) => s.doc);
   const revision = useDocumentStore((s) => s.revision);
@@ -547,7 +556,7 @@ export function EditorWorkspace({
         onShowShortcuts={() => setShortcutsOpen(true)}
       />
       <div className="ed-main">
-        <Sidebar uploadsApi={uploadsApi} />
+        <Sidebar uploadsApi={uploadsApi} brandApi={brandApi} projectsApi={projectsApi} currentDocumentId={currentDocumentId} />
         <div className="ed-stage-area">
           <SlideCanvas
             onEditText={(el) => setEditing(el.id)}
