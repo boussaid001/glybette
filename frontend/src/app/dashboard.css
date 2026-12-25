@@ -1328,10 +1328,11 @@
 }
 .cd-search:hover { border-color: color-mix(in srgb, var(--text-2) 40%, transparent); }
 .cd-search:focus-within {
-  border-color: var(--accent-deep);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-deep) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent),
+              0 8px 24px -12px color-mix(in srgb, var(--accent) 40%, transparent);
 }
-.cd-search:focus-within svg { color: var(--accent-deep); }
+.cd-search:focus-within svg { color: var(--accent); }
 .cd-search svg { transition: color 0.2s ease; flex-shrink: 0; }
 .cd-search input {
   flex: 1;
