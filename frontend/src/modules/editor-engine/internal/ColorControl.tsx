@@ -1,55 +1,79 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDocumentStore } from "./documentStore";
 
 const SWATCHES = ["#17171c", "#ffffff", "#6b6b76", "#a3c400", "#8b5cf6", "#ff6b57", "#6ec5ff", "#fbbf24"];
 
 /** Compact inline swatch row — the fast path for common colors. */
 export function ColorSwatches({ current, onPick }: { current: string; onPick: (color: string) => void }) {
+  const safe = current ?? "";
   return (
     <span className="ed-swatches" role="group" aria-label="Color">
       {SWATCHES.map((color) => (
         <button
           key={color}
           type="button"
-          className={`ed-swatch ${current.toLowerCase() === color.toLowerCase() ? "is-active" : ""}`}
+          className={`ed-swatch ${safe.toLowerCase() === color.toLowerCase() ? "is-active" : ""}`}
           style={{ background: color }}
           onClick={() => onPick(color)}
           aria-label={`Color ${color}`}
           title={color}
         />
       ))}
-      <ColorPickerButton current={current} onPick={onPick} />
+      <ColorPickerButton current={safe || "#17171c"} onPick={onPick} />
     </span>
   );
 }
 
-/** The "+" swatch opening the full picker popover. */
+const POP_W = 216;
+const POP_H = 380;
+
+/** The "+" swatch opening the full picker popover. Positioned in fixed
+ *  viewport coordinates and clamped inside the window — the toolbar can sit
+ *  anywhere, so anchoring to the tiny swatch overflowed the screen edges. */
 export function ColorPickerButton({ current, onPick }: { current: string; onPick: (color: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !popRef.current?.contains(t)) setOpen(false);
     };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
+
+  const toggle = () => {
+    if (!open && ref.current) {
+      const r = ref.current.getBoundingClientRect();
+      const margin = 8;
+      const left = Math.min(Math.max(r.left + r.width / 2 - POP_W / 2, margin), window.innerWidth - POP_W - margin);
+      const above = r.top - POP_H - 10;
+      const top = above > margin ? above : Math.min(r.bottom + 10, window.innerHeight - POP_H - margin);
+      setPos({ left, top: Math.max(top, margin) });
+    }
+    setOpen((v) => !v);
+  };
+
   return (
     <span className="ed-colorwrap" ref={ref}>
       <button
         type="button"
         className="ed-swatch ed-swatch-more"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         aria-label="Custom color"
         title="Custom color"
       >
         <svg viewBox="0 0 12 12" width="9" height="9"><path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
       </button>
-      {open && (
-        <div className="ed-colorpop">
+      {open && pos && createPortal(
+        <div className="ed-colorpop" ref={popRef} style={{ position: "fixed", left: pos.left, top: pos.top, bottom: "auto", transform: "none" }}>
           <ColorPicker current={current} onPick={onPick} />
-        </div>
+        </div>,
+        document.querySelector(".ed-root") ?? document.body,
       )}
     </span>
   );
@@ -107,7 +131,9 @@ export function ColorPicker({ current, onPick }: { current: string; onPick: (col
   if (doc) {
     const seen = new Set<string>();
     for (const page of doc.pages) {
-      for (const c of [page.background]) {
+      const bg = typeof page.background === "string" ? page.background : (page.background as { color?: string } | undefined)?.color ?? "";
+      for (const c of [bg]) {
+        if (typeof c !== "string") continue;
         const lc = c.toLowerCase();
         if (/^#[0-9a-f]{6}$/i.test(lc) && !seen.has(lc)) {
           seen.add(lc);
@@ -120,6 +146,7 @@ export function ColorPicker({ current, onPick }: { current: string; onPick: (col
           el.type === "shape" ? el.fill : "",
         ];
         for (const c of colors) {
+          if (typeof c !== "string") continue;
           const lc = c.toLowerCase();
           if (/^#[0-9a-f]{6}$/i.test(lc) && !seen.has(lc)) {
             seen.add(lc);
