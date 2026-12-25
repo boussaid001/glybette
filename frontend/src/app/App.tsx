@@ -8,6 +8,7 @@ import StaticPage from "./StaticPage";
 import NotFound from "./NotFound";
 
 const ProductPreview = lazy(() => import("./ProductPreview"));
+const EditorPage = lazy(() => import("./EditorPage"));
 
 function PreviewFallback() {
   return (
@@ -39,6 +40,14 @@ export default function App() {
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route
+          path="/editor/:id"
+          element={
+            <Suspense fallback={<div className="ed-boot" role="status"><span className="ed-boot-ring" /></div>}>
+              <EditorPage />
+            </Suspense>
+          }
+        />
         <Route path="/app" element={<Navigate to="/dashboard" replace />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/changelog" element={<StaticPage page="changelog" />} />

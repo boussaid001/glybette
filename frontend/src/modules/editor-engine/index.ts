@@ -4,3 +4,5 @@
  */
 export { EditorCanvas } from './internal/EditorCanvas'
 export { useCameraStore } from './internal/cameraStore'
+export { EditorWorkspace } from './internal/Workspace'
+export { useDocumentStore } from './internal/documentStore'

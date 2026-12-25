@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { logout, meOrRefresh, refresh, type SessionUser } from "./api";
+import { createDocument, listDocuments, logout, meOrRefresh, refresh, type DocumentMeta, type SessionUser } from "./api";
+import { createDocument as blankDocument, createPage, newId, serializeDocument, type PresentationDocument } from "@core/document";
 import "./dashboard.css";
-import { START_CARDS, pic, type Template } from "./dashboard-data";
+import { START_CARDS, TYPE_SCENE, pic, type Template } from "./dashboard-data";
 import { ChipArt } from "./dashboard-art";
 import CreateDesignModal from "./CreateDesignModal";
 
@@ -158,6 +159,19 @@ function SearchField({
   );
 }
 
+function timeAgo(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const mins = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (mins < 1) return "Edited just now";
+  if (mins < 60) return `Edited ${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Edited ${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `Edited ${days} d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -204,6 +218,8 @@ export default function DashboardPage() {
   const [nav, setNav] = useState("home");
   const [accountOpen, setAccountOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [recents, setRecents] = useState<DocumentMeta[]>([]);
+  const [creating, setCreating] = useState<string | null>(null);
   const [greeting] = useState(() => {
     const hour = new Date().getHours();
     return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -228,13 +244,40 @@ export default function DashboardPage() {
   useEffect(() => {
     let alive = true;
     meOrRefresh()
-      .then((u) => alive && setUser(u))
+      .then((u) => {
+        if (!alive) return;
+        setUser(u);
+        listDocuments()
+          .then((docs) => alive && setRecents(docs))
+          .catch(() => undefined);
+      })
       .catch(() => navigate("/signin", { replace: true }))
       .finally(() => alive && setChecked(true));
     return () => {
       alive = false;
     };
   }, [navigate]);
+
+  // starter tiles create a real blank document, then jump into the editor
+  const startDesign = (card: { label: string; w: number; h: number; cat: string }) => {
+    if (creating) return;
+    setCreating(card.label);
+    const doc: PresentationDocument = {
+      ...blankDocument(newId(), card.label),
+      width: card.w,
+      height: card.h,
+      pages: [createPage()],
+    };
+    createDocument({
+      title: card.label,
+      type: card.cat,
+      width: card.w,
+      height: card.h,
+      data: serializeDocument(doc),
+    })
+      .then((created) => navigate(`/editor/${created.id}`))
+      .catch(() => setCreating(null));
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -534,6 +577,8 @@ export default function DashboardPage() {
                       key={card.label}
                       className="ap-type"
                       type="button"
+                      onClick={() => startDesign(card)}
+                      disabled={creating !== null}
                       style={{ "--i": 6 + i } as React.CSSProperties}
                     >
                       <span className={`ap-type-tile ap-tone-${card.tone}`} aria-hidden="true">
@@ -543,7 +588,7 @@ export default function DashboardPage() {
                       </span>
                       <span className="ap-type-label">
                         <b>{card.label}</b>
-                        <em>{card.size}</em>
+                        <em>{creating === card.label ? "Creating…" : card.size}</em>
                       </span>
                     </button>
                   ))}
@@ -577,7 +622,25 @@ export default function DashboardPage() {
                     </svg>
                     <span>New design</span>
                   </button>
-                  {TEMPLATES.slice(0, 3).map((t) => (
+                  {recents.map((d) => (
+                    <button
+                      key={d.id}
+                      className="ap-recent-tpl ap-recent-doc"
+                      type="button"
+                      onClick={() => navigate(`/editor/${d.id}`)}
+                    >
+                      <span className="ap-recent-tpl-art ap-recent-docart" aria-hidden="true">
+                        <svg viewBox="0 0 44 44" width="46" height="46">
+                          <ChipArt scene={TYPE_SCENE[d.type] ?? "blank"} />
+                        </svg>
+                      </span>
+                      <span className="ap-recent-tpl-meta">
+                        <b>{d.title}</b>
+                        <em>{timeAgo(d.updatedAt)}</em>
+                      </span>
+                    </button>
+                  ))}
+                  {recents.length === 0 && TEMPLATES.slice(0, 3).map((t) => (
                     <button
                       key={t.label}
                       className={`ap-recent-tpl ap-tone-${t.tone}`}
@@ -594,9 +657,11 @@ export default function DashboardPage() {
                     </button>
                   ))}
                 </div>
-                <p className="ap-recent-sub">
-                  Your canvases land here — start from a template to fill this space.
-                </p>
+                {recents.length === 0 && (
+                  <p className="ap-recent-sub">
+                    Your canvases land here — start from a template to fill this space.
+                  </p>
+                )}
               </section>
 
               <section className="ap-try" aria-label="Suggested templates">

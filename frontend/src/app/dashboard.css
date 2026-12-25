@@ -1518,3 +1518,35 @@
   .cd-cat { flex-shrink: 0; padding: 8px 12px; }
   .cd-body { flex-direction: column; }
 }
+
+/* create-design async states */
+.cd-error {
+  margin: 0 28px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(220, 70, 70, 0.08);
+  border: 1px solid rgba(220, 70, 70, 0.16);
+  border-left: 3px solid rgba(220, 90, 90, 0.75);
+  color: #b3493f;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+[data-theme="dark"] .cd-error { color: #e0908a; }
+.cd-card.is-busy { pointer-events: none; }
+.cd-card.is-busy .cd-card-art { opacity: 0.55; }
+.cd-card.is-busy .cd-card-size { color: var(--accent-deep, #7a9a00); font-weight: 600; }
+
+/* recent document tiles */
+.ap-recent-docart {
+  display: grid;
+  place-items: center;
+  background: var(--bg-input, #1b1b22);
+}
+.ap-recent-docart svg { opacity: 0.9; }
+.ap-recent-doc:hover .ap-recent-docart svg { transform: scale(1.06); transition: transform .25s ease; }
+.ap-recent-tpl-meta b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}

@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { pic } from "./dashboard-data";
+import { createDocument } from "./api";
+import { serializeDocument, createDocument as blankDocument, createPage, newId } from "@core/document";
+import type { PresentationDocument } from "@core/document";
 
 // Canva's "Create a design" sheet: category rail, live search and
 // illustrated format previews — each card is a tiny designed scene,
@@ -344,46 +348,46 @@ function CatGlyph({ icon, hue }: { icon: CatIcon; hue: string }) {
   );
 }
 
-type Item = { label: string; size: string; scene: SceneId; cat: string };
+type Item = { label: string; size: string; scene: SceneId; cat: string; w: number; h: number };
 const FREQ: Item[] = [
-  { label: "Mobile video", size: "1080 × 1920", scene: "reel", cat: "video" },
-  { label: "Email", size: "600 × 400", scene: "email", cat: "email" },
-  { label: "Instagram post", size: "1080 × 1080", scene: "insta", cat: "social" },
-  { label: "Presentation", size: "1920 × 1080", scene: "slides", cat: "slides" },
+  { label: "Mobile video", size: "1080 × 1920", scene: "reel", cat: "video", w: 1080, h: 1920 },
+  { label: "Email", size: "600 × 400", scene: "email", cat: "email", w: 600, h: 400 },
+  { label: "Instagram post", size: "1080 × 1080", scene: "insta", cat: "social", w: 1080, h: 1080 },
+  { label: "Presentation", size: "1920 × 1080", scene: "slides", cat: "slides", w: 1920, h: 1080 },
 ];
 const POPULAR: Item[] = [
-  { label: "Presentation (16:9)", size: "1920 × 1080", scene: "slides", cat: "slides" },
-  { label: "Document A4", size: "21 × 29.7 cm", scene: "doc", cat: "doc" },
-  { label: "Resume A4", size: "21 × 29.7 cm", scene: "resume", cat: "doc" },
-  { label: "Instagram post (4:5)", size: "1080 × 1350", scene: "insta", cat: "social" },
-  { label: "Story", size: "1080 × 1920", scene: "story", cat: "social" },
-  { label: "Flyer A4", size: "21 × 29.7 cm", scene: "flyer", cat: "poster" },
+  { label: "Presentation (4:3)", size: "1024 × 768", scene: "slides", cat: "slides", w: 1024, h: 768 },
+  { label: "Document A4", size: "21 × 29.7 cm", scene: "doc", cat: "doc", w: 794, h: 1123 },
+  { label: "Resume A4", size: "21 × 29.7 cm", scene: "resume", cat: "doc", w: 794, h: 1123 },
+  { label: "Instagram post (4:5)", size: "1080 × 1350", scene: "insta", cat: "social", w: 1080, h: 1350 },
+  { label: "Story", size: "1080 × 1920", scene: "story", cat: "social", w: 1080, h: 1920 },
+  { label: "Flyer A4", size: "21 × 29.7 cm", scene: "flyer", cat: "poster", w: 794, h: 1123 },
 ];
 const DIFFERENT: Item[] = [
-  { label: "YouTube thumbnail", size: "1280 × 720", scene: "yt", cat: "social" },
-  { label: "Whiteboard", size: "Infinite canvas", scene: "wb", cat: "wb" },
-  { label: "Photo edit", size: "Any size", scene: "photoedit", cat: "photo" },
-  { label: "Logo mark", size: "500 × 500", scene: "logo", cat: "logo" },
-  { label: "Facebook cover", size: "820 × 312", scene: "fb", cat: "social" },
-  { label: "Pinterest pin", size: "1000 × 1500", scene: "pin", cat: "social" },
-  { label: "LinkedIn banner", size: "1584 × 396", scene: "li", cat: "social" },
-  { label: "X post", size: "1200 × 675", scene: "xpost", cat: "social" },
-  { label: "Poster 24×36", size: "24 × 36 in", scene: "flyer", cat: "poster" },
-  { label: "Custom size", size: "W × H", scene: "custom", cat: "custom" },
+  { label: "YouTube thumbnail", size: "1280 × 720", scene: "yt", cat: "social", w: 1280, h: 720 },
+  { label: "Whiteboard", size: "Infinite canvas", scene: "wb", cat: "wb", w: 1920, h: 1080 },
+  { label: "Photo edit", size: "Any size", scene: "photoedit", cat: "photo", w: 1920, h: 1080 },
+  { label: "Logo mark", size: "500 × 500", scene: "logo", cat: "logo", w: 500, h: 500 },
+  { label: "Facebook cover", size: "820 × 312", scene: "fb", cat: "social", w: 820, h: 312 },
+  { label: "Pinterest pin", size: "1000 × 1500", scene: "pin", cat: "social", w: 1000, h: 1500 },
+  { label: "LinkedIn banner", size: "1584 × 396", scene: "li", cat: "social", w: 1584, h: 396 },
+  { label: "X post", size: "1200 × 675", scene: "xpost", cat: "social", w: 1200, h: 675 },
+  { label: "Poster 24×36", size: "24 × 36 in", scene: "flyer", cat: "poster", w: 1152, h: 1728 },
+  { label: "Custom size", size: "W × H", scene: "custom", cat: "custom", w: 1920, h: 1080 },
 ];
 const ALL = [...FREQ, ...POPULAR, ...DIFFERENT];
 
-function Card({ item, onPick, i }: { item: Item; onPick: () => void; i: number }) {
+function Card({ item, onPick, i, busy }: { item: Item; onPick: () => void; i: number; busy: boolean }) {
   return (
-    <button className="cd-card" type="button" onClick={onPick} style={{ "--i": i } as React.CSSProperties}>
+    <button className={`cd-card ${busy ? "is-busy" : ""}`} type="button" onClick={onPick} style={{ "--i": i } as React.CSSProperties}>
       <span className="cd-card-art" aria-hidden="true"><Scene id={item.scene} /></span>
       <span className="cd-card-label">{item.label}</span>
-      <span className="cd-card-size">{item.size}</span>
+      <span className="cd-card-size">{busy ? "Creating…" : item.size}</span>
     </button>
   );
 }
 
-function Row({ title, items, onPick }: { title: string; items: Item[]; onPick: (i: Item) => void }) {
+function Row({ title, items, onPick, busy }: { title: string; items: Item[]; onPick: (i: Item) => void; busy: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
   useEffect(() => {
@@ -400,7 +404,7 @@ function Row({ title, items, onPick }: { title: string; items: Item[]; onPick: (
       <h3>{title}</h3>
       <div className="cd-rowwrap">
         <div className="cd-row" ref={ref}>
-          {items.map((it, i) => <Card key={it.label} item={it} i={i} onPick={() => onPick(it)} />)}
+          {items.map((it, i) => <Card key={it.label} item={it} i={i} busy={busy === it.label} onPick={() => onPick(it)} />)}
         </div>
         {overflow && (
           <button className="cd-arrow" type="button" aria-label="Scroll right"
@@ -416,7 +420,10 @@ function Row({ title, items, onPick }: { title: string; items: Item[]; onPick: (
 export default function CreateDesignModal({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("you");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -437,7 +444,32 @@ export default function CreateDesignModal({ onClose }: { onClose: () => void }) 
     return ALL.filter((i) => i.cat === cat);
   }, [q, cat]);
 
-  const pick = () => onClose();
+  const pick = (item: Item) => {
+    if (busy) return;
+    setBusy(item.label);
+    setError(null);
+    const doc: PresentationDocument = {
+      ...blankDocument(newId(), item.label),
+      width: item.w,
+      height: item.h,
+      pages: [createPage()],
+    };
+    createDocument({
+      title: item.label,
+      type: item.cat,
+      width: item.w,
+      height: item.h,
+      data: serializeDocument(doc),
+    })
+      .then((created) => {
+        onClose();
+        navigate(`/editor/${created.id}`);
+      })
+      .catch(() => {
+        setBusy(null);
+        setError("Could not create the design — check your connection and try again.");
+      });
+  };
 
   return (
     <div className="cd-overlay" role="presentation" onClick={onClose}>
@@ -458,6 +490,7 @@ export default function CreateDesignModal({ onClose }: { onClose: () => void }) 
           </div>
         </div>
 
+        {error && <p className="cd-error" role="alert">{error}</p>}
         <div className="cd-body">
           <nav className="cd-cats" aria-label="Categories">
             {CATS.map((c) => (
@@ -476,14 +509,14 @@ export default function CreateDesignModal({ onClose }: { onClose: () => void }) 
               <section className="cd-section">
                 <h3>{q ? (results.length ? `Results for "${q}"` : `No formats for "${q}"`) : CATS.find((c) => c.id === cat)?.label}</h3>
                 <div className="cd-grid">
-                  {results.map((it, i) => <Card key={it.label} item={it} i={i} onPick={pick} />)}
+                  {results.map((it, i) => <Card key={it.label} item={it} i={i} busy={busy === it.label} onPick={() => pick(it)} />)}
                 </div>
               </section>
             ) : (
               <>
-                <Row title="Frequently used" items={FREQ} onPick={pick} />
-                <Row title="Popular on Glybette" items={POPULAR} onPick={pick} />
-                <Row title="Try something different" items={DIFFERENT} onPick={pick} />
+                <Row title="Frequently used" items={FREQ} onPick={pick} busy={busy} />
+                <Row title="Popular on Glybette" items={POPULAR} onPick={pick} busy={busy} />
+                <Row title="Try something different" items={DIFFERENT} onPick={pick} busy={busy} />
               </>
             )}
           </div>

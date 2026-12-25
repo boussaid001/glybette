@@ -23,13 +23,15 @@ export class ApiError extends Error {
   }
 }
 
-async function post<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(API + path, {
-    method: "POST",
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = {
+    method,
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: body === undefined ? "{}" : JSON.stringify(body),
-  });
+  };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const res = await fetch(API + path, init);
+  if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as {
     error?: string;
     retry_after?: number;
@@ -42,6 +44,11 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
     );
   }
   return data;
+}
+
+function post<T>(path: string, body?: unknown): Promise<T> {
+  // empty-object body keeps the POST endpoints' expectations identical
+  return request<T>("POST", path, body === undefined ? {} : body);
 }
 
 export function requestCode(email: string) {
@@ -87,4 +94,57 @@ export async function meOrRefresh(): Promise<SessionUser> {
   } catch {
     return refresh();
   }
+}
+
+// ---- documents ----
+
+export type DocumentMeta = {
+  id: string;
+  title: string;
+  type: string;
+  width: number;
+  height: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DocumentFull = DocumentMeta & { data: string };
+
+export async function listDocuments(): Promise<DocumentMeta[]> {
+  const res = await fetch(`${API}/documents?limit=50`, { credentials: "include" });
+  if (!res.ok) throw new ApiError("Could not load documents", res.status);
+  const data = (await res.json()) as { documents: DocumentMeta[] };
+  return data.documents ?? [];
+}
+
+export function createDocument(body: {
+  title: string;
+  type: string;
+  width: number;
+  height: number;
+  data: string;
+}) {
+  return request<{ document: DocumentFull }>("POST", "/documents", body).then(
+    (r) => r.document,
+  );
+}
+
+export async function getDocument(id: string): Promise<DocumentFull> {
+  const res = await fetch(`${API}/documents/${id}`, { credentials: "include" });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    document?: DocumentFull;
+  };
+  if (!res.ok || !data.document) {
+    throw new ApiError(data.error ?? "Document not found", res.status);
+  }
+  return data.document;
+}
+
+export function updateDocument(id: string, body: { title: string; data: string }) {
+  return request<{ document: DocumentMeta }>("PUT", `/documents/${id}`, body);
+}
+
+export function deleteDocument(id: string) {
+  return request<void>("DELETE", `/documents/${id}`);
 }
