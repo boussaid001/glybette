@@ -43,6 +43,16 @@ export const THEMES: readonly TemplateTheme[] = [
     bg: "#ffffff", paper: "#f2f2f0", ink: "#111111", muted: "#8a8a8a",
     accent: "#111111", fontDisplay: "Inter", fontBody: "Inter", dark: false,
   },
+  {
+    family: "Nature",
+    bg: "#f4f1e8", paper: "#dfe7d3", ink: "#1e3226", muted: "#6f7f6a",
+    accent: "#3e7c4f", fontDisplay: "Playfair Display", fontBody: "Inter", dark: false,
+  },
+  {
+    family: "Playful",
+    bg: "#fff4e4", paper: "#ffe1a8", ink: "#22203a", muted: "#8a7d9b",
+    accent: "#ff5c8a", fontDisplay: "Lobster", fontBody: "Inter", dark: false,
+  },
 ];
 
 function text(
@@ -155,8 +165,8 @@ const ARCHETYPES: readonly Archetype[] = [
 ];
 
 /** The expanded template library — every family × archetype combination. */
-export const FAMILY_LAYOUTS: readonly Layout[] = THEMES.flatMap((theme) =>
-  ARCHETYPES.map((archetype) => ({
+export const FAMILY_LAYOUTS: readonly Layout[] = ARCHETYPES.flatMap((archetype) =>
+  THEMES.map((theme) => ({
     id: `${theme.family.toLowerCase().replace(/\s+/g, "-")}-${archetype.kind}`,
     name: archetype.name,
     family: theme.family,

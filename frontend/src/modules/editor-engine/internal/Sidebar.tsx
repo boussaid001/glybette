@@ -169,7 +169,7 @@ export function Sidebar({
         </button>
       </nav>
       {tab && (
-        <aside className="ed-panel" aria-label={`${tab} panel`}>
+        <aside className={`ed-panel ed-panel-${tab}`} aria-label={`${tab} panel`}>
           <div className="ed-panel-head">
             <strong>{TABS.find((t) => t.id === tab)?.label}</strong>
           </div>

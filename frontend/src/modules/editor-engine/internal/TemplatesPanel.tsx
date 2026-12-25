@@ -34,6 +34,8 @@ function remember(id: string) {
 export function TemplatesPanel() {
   const [query, setQuery] = useState("");
   const [family, setFamily] = useState<string | null>(null);
+  const [color, setColor] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [recentIds, setRecentIds] = useState<string[]>(loadRecent);
 
   const previews = useMemo(
@@ -72,9 +74,26 @@ export function TemplatesPanel() {
     setRecentIds(loadRecent());
   };
 
+  const colorOf = (familyName: string | undefined) => {
+    const theme = THEMES.find((t) => t.family === familyName);
+    if (!theme) return null;
+    // bucket each theme by its dominant visual temperature
+    if (theme.dark) return "dark";
+    if (theme.accent === "#111111") return "white";
+    if (theme.bg === "#fff4e4") return "warm";
+    if (theme.bg === "#f4f1e8") return "green";
+    if (theme.bg === "#faf8f3") return "cream";
+    return "color";
+  };
   const filtered = previews
     .map((p, index) => ({ ...p, index }))
     .filter(({ layout }) => (family ? layout.family === family : true))
+    .filter(({ layout }) => {
+      if (!color) return true;
+      if (color === "dark") return THEMES.find((t) => t.family === layout.family)?.dark === true;
+      if (color === "light") return THEMES.find((t) => t.family === layout.family)?.dark === false;
+      return colorOf(layout.family) === color;
+    })
     .filter(({ layout }) =>
       query.trim()
         ? layout.name.toLowerCase().includes(query.trim().toLowerCase()) ||
@@ -113,16 +132,69 @@ export function TemplatesPanel() {
           </button>
         ))}
       </div>
-      <div className="ed-panel-search">
-        <svg viewBox="0 0 16 16" width="13" height="13"><circle cx="7" cy="7" r="4.5" stroke="currentColor" fill="none" strokeWidth="1.5" /><path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-        <input
-          type="search"
-          placeholder="Search templates…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search templates"
-        />
+      <div className="ed-panel-searchrow">
+        <div className="ed-panel-search">
+          <svg viewBox="0 0 16 16" width="13" height="13"><circle cx="7" cy="7" r="4.5" stroke="currentColor" fill="none" strokeWidth="1.5" /><path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+          <input
+            type="search"
+            placeholder="Search templates…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search templates"
+          />
+        </div>
+        <button
+          type="button"
+          className={`ed-filterbtn${filtersOpen ? " is-active" : ""}${color ? " has-filters" : ""}`}
+          onClick={() => setFiltersOpen((v) => !v)}
+          aria-label="Template filters"
+          aria-expanded={filtersOpen}
+          title="Filter by color and style"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <path d="M2 4.5h12M2 8h12M2 11.5h12" />
+            <circle cx="5.5" cy="4.5" r="1.6" fill="var(--bg-card)" />
+            <circle cx="10.5" cy="8" r="1.6" fill="var(--bg-card)" />
+            <circle cx="6.5" cy="11.5" r="1.6" fill="var(--bg-card)" />
+          </svg>
+        </button>
       </div>
+      {filtersOpen && (
+        <div className="ed-filterpop" role="group" aria-label="Template filters">
+          <p className="ed-filterpop-label">Color</p>
+          <div className="ed-filterpop-colors">
+            {([
+              ["light", "Light", "#ffffff"],
+              ["dark", "Dark", "#17171c"],
+              ["warm", "Warm", "#ffd9a0"],
+              ["green", "Green", "#3e7c4f"],
+              ["cream", "Cream", "#f4f1e8"],
+              ["color", "Bold", "#4334c8"],
+            ] as const).map(([key, label, swatch]) => (
+              <button
+                key={key}
+                type="button"
+                className={`ed-filtercolor${color === key ? " is-active" : ""}`}
+                onClick={() => setColor(color === key ? null : key)}
+                aria-label={`${label} templates`}
+                aria-pressed={color === key}
+                title={label}
+              >
+                <span style={{ background: swatch }} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="ed-filterpop-actions">
+            <button type="button" onClick={() => { setColor(null); setFamily(null); }} disabled={!color && !family}>
+              Clear all
+            </button>
+            <button type="button" className="is-primary" onClick={() => setFiltersOpen(false)}>
+              Apply
+            </button>
+          </div>
+        </div>
+      )}
       <div className="ed-chiprow" role="tablist" aria-label="Template families">
         <button type="button" className={family === null ? "is-active" : ""} onClick={() => setFamily(null)}>
           All
@@ -139,7 +211,7 @@ export function TemplatesPanel() {
         ))}
       </div>
 
-      {!query && !family && recent.length > 0 && (
+      {!query && !family && !color && recent.length > 0 && (
         <>
           <p className="ed-panel-subhead">Recently used</p>
           <div className="ed-templates-grid">
@@ -195,7 +267,7 @@ function TemplateCard({
     <div className="ed-template" role="group" aria-label={`${name} template`}>
       <button type="button" className="ed-template-artbtn" onClick={onInsert} title="Insert as new page">
         <span className="ed-template-art">
-          <PagePreview page={page} width={188} docWidth={PRESENTATION_WIDTH} docHeight={PRESENTATION_HEIGHT} />
+          <PagePreview page={page} width={164} docWidth={PRESENTATION_WIDTH} docHeight={PRESENTATION_HEIGHT} />
         </span>
       </button>
       <div className="ed-template-meta">
