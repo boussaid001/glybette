@@ -80,7 +80,17 @@ export function UploadsPanel({ api }: { api: UploadsApi }) {
   };
 
   return (
-    <div className="ed-panel-list">
+    <div
+      className={`ed-panel-list ed-uploads${dragOver ? " is-over" : ""}`}
+      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) void doUpload(file);
+      }}
+    >
       <input
         ref={fileRef}
         type="file"
@@ -94,28 +104,30 @@ export function UploadsPanel({ api }: { api: UploadsApi }) {
       />
       <button
         type="button"
-        className={`ed-upload-drop${dragOver ? " is-over" : ""}`}
+        className="ed-upload-btn"
         onClick={() => fileRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) void doUpload(file);
-        }}
         disabled={busy}
       >
-        <svg viewBox="0 0 20 20" width="20" height="20"><path d="M10 13.5v-8m0 0-3 3m3-3 3 3M4 15.5h12" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {busy ? (
+          <span className="ed-upload-spinner" aria-hidden="true" />
+        ) : (
+          <svg viewBox="0 0 20 20" width="15" height="15"><path d="M10 13.5v-8m0 0-3 3m3-3 3 3M4 15.5h12" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        )}
         {busy ? "Uploading…" : "Upload an image"}
-        <span>or drag it here — JPG, PNG, WebP, GIF, SVG</span>
       </button>
       {error && <p className="ed-upload-error" role="alert">{error}</p>}
 
       {items === null ? (
         <p className="ed-panel-hint">Loading your uploads…</p>
       ) : items.length === 0 ? (
-        <p className="ed-panel-hint">Nothing yet — uploads appear here and follow you across designs.</p>
+        <div className="ed-upload-empty">
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+            <rect x="4" y="7" width="24" height="18" rx="3" />
+            <circle cx="11.5" cy="13.5" r="2" />
+            <path d="m7 23 6.5-6 4.5 4 4-3.5 3 2.5" />
+          </svg>
+          <p>Drag images here<br /><span>JPG, PNG, WebP, GIF, SVG</span></p>
+        </div>
       ) : (
         <div className="ed-upload-grid">
           {items.map((item) => (
