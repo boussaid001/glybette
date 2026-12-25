@@ -47,6 +47,63 @@ func (m *memDocs) DeleteDocument(_ context.Context, id string) error {
 	delete(m.byID, id)
 	return nil
 }
+func (m *memDocs) DocumentByShareToken(_ context.Context, token string) (*domain.Document, error) {
+	for _, d := range m.byID {
+		if d.ShareToken == token && token != "" {
+			return d, nil
+		}
+	}
+	return nil, repository.ErrNotFound
+}
+func (m *memDocs) SetShareToken(_ context.Context, id, token string) error {
+	d, ok := m.byID[id]
+	if !ok {
+		return repository.ErrNotFound
+	}
+	d.ShareToken = token
+	return nil
+}
+
+func TestShareLifecycle(t *testing.T) {
+	svc := NewDocumentService(newMemDocs())
+	ctx := context.Background()
+
+	d, err := svc.Create(ctx, "user-1", "Shared deck", "presentation", 1920, 1080, `{"pages":[]}`)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	shared, err := svc.Share(ctx, "user-1", d.ID, true)
+	if err != nil {
+		t.Fatalf("share: %v", err)
+	}
+	if len(shared.ShareToken) < 32 {
+		t.Fatalf("expected unguessable token, got %q", shared.ShareToken)
+	}
+
+	// token resolves publicly, stable across re-enable
+	pub, err := svc.Shared(ctx, shared.ShareToken)
+	if err != nil || pub.ID != d.ID {
+		t.Fatalf("shared lookup: %v", err)
+	}
+	again, _ := svc.Share(ctx, "user-1", d.ID, true)
+	if again.ShareToken != shared.ShareToken {
+		t.Fatal("token should stay stable across re-enables")
+	}
+
+	// a non-owner cannot flip the share state
+	if _, err := svc.Share(ctx, "intruder", d.ID, false); err == nil {
+		t.Fatal("non-owner must not control sharing")
+	}
+
+	// disable kills the link
+	if _, err := svc.Share(ctx, "user-1", d.ID, false); err != nil {
+		t.Fatalf("unshare: %v", err)
+	}
+	if _, err := svc.Shared(ctx, shared.ShareToken); err == nil {
+		t.Fatal("revoked token must no longer resolve")
+	}
+}
 
 func TestDocumentLifecycle(t *testing.T) {
 	svc := NewDocumentService(newMemDocs())

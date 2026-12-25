@@ -120,3 +120,35 @@ func validatePayload(title, data string) error {
 	}
 	return nil
 }
+
+// Share generates (or reuses) a public view token for an owned document.
+// Enabling twice keeps the existing link stable; disabling clears it.
+func (s *DocumentService) Share(ctx context.Context, ownerID, id string, enable bool) (*domain.Document, error) {
+	d, err := s.Get(ctx, ownerID, id)
+	if err != nil {
+		return nil, err
+	}
+	if enable && d.ShareToken == "" {
+		d.ShareToken = newID() + newID() // 48 chars of randomness — unguessable
+	}
+	if !enable {
+		d.ShareToken = ""
+	}
+	if err := s.docs.SetShareToken(ctx, id, d.ShareToken); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+// Shared resolves a public view token to its document — no ownership check,
+// the token itself is the capability.
+func (s *DocumentService) Shared(ctx context.Context, token string) (*domain.Document, error) {
+	if len(token) < 32 || len(token) > 64 {
+		return nil, ErrDocumentNotFound
+	}
+	d, err := s.docs.DocumentByShareToken(ctx, token)
+	if err != nil {
+		return nil, ErrDocumentNotFound
+	}
+	return d, nil
+}

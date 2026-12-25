@@ -27,6 +27,9 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 
 	api := r.Group("/api/v1")
 	{
+		// Public share links — token is the capability, no auth required.
+		api.GET("/shared/:token", dh.PublicView)
+
 		api.GET("/health", func(c *gin.Context) {
 			c.JSON(200, gin.H{"status": "ok"})
 		})
@@ -62,6 +65,7 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			authed.GET("/documents/:id", dh.Get)
 			authed.PUT("/documents/:id", dh.Update)
 			authed.DELETE("/documents/:id", dh.Delete)
+			authed.PUT("/documents/:id/share", dh.Share)
 		}
 	}
 	return r

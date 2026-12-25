@@ -43,4 +43,6 @@ type DocumentRepository interface {
 	DocumentsByOwner(ctx context.Context, ownerID string, limit, offset int) ([]domain.Document, error)
 	UpdateDocument(ctx context.Context, d *domain.Document) error
 	DeleteDocument(ctx context.Context, id string) error
+	DocumentByShareToken(ctx context.Context, token string) (*domain.Document, error)
+	SetShareToken(ctx context.Context, id, token string) error
 }

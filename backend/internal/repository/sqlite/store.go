@@ -95,6 +95,7 @@ CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner_id, updated_at
 	for _, col := range []string{
 		`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE documents ADD COLUMN share_token TEXT NOT NULL DEFAULT ''`,
 	} {
 		if _, err = db.Exec(col); err != nil &&
 			!strings.Contains(err.Error(), "duplicate column") {
@@ -297,7 +298,7 @@ func scanDocument(row *sql.Row) (*domain.Document, error) {
 	var d domain.Document
 	var created, updated string
 	err := row.Scan(&d.ID, &d.OwnerID, &d.Title, &d.Type,
-		&d.Width, &d.Height, &d.Data, &created, &updated)
+		&d.Width, &d.Height, &d.Data, &d.ShareToken, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -322,13 +323,13 @@ VALUES (?,?,?,?,?,?,?,?,?)`,
 
 func (s *Store) DocumentByID(ctx context.Context, id string) (*domain.Document, error) {
 	return scanDocument(s.db.QueryRowContext(ctx,
-		`SELECT id,owner_id,title,type,width,height,data,created_at,updated_at
+		`SELECT id,owner_id,title,type,width,height,data,share_token,created_at,updated_at
 		 FROM documents WHERE id = ?`, id))
 }
 
 func (s *Store) DocumentsByOwner(ctx context.Context, ownerID string, limit, offset int) ([]domain.Document, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id,owner_id,title,type,width,height,data,created_at,updated_at
+		`SELECT id,owner_id,title,type,width,height,data,share_token,created_at,updated_at
 		 FROM documents WHERE owner_id = ? ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
 		ownerID, limit, offset)
 	if err != nil {
@@ -341,7 +342,7 @@ func (s *Store) DocumentsByOwner(ctx context.Context, ownerID string, limit, off
 		var d domain.Document
 		var created, updated string
 		if err := rows.Scan(&d.ID, &d.OwnerID, &d.Title, &d.Type,
-			&d.Width, &d.Height, &d.Data, &created, &updated); err != nil {
+			&d.Width, &d.Height, &d.Data, &d.ShareToken, &created, &updated); err != nil {
 			return nil, err
 		}
 		d.CreatedAt, _ = time.Parse(rfc, created)
@@ -368,6 +369,24 @@ UPDATE documents SET title = ?, data = ?, updated_at = ? WHERE id = ?`,
 
 func (s *Store) DeleteDocument(ctx context.Context, id string) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM documents WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) DocumentByShareToken(ctx context.Context, token string) (*domain.Document, error) {
+	return scanDocument(s.db.QueryRowContext(ctx,
+		`SELECT id,owner_id,title,type,width,height,data,share_token,created_at,updated_at
+		 FROM documents WHERE share_token = ? AND share_token != ''`, token))
+}
+
+func (s *Store) SetShareToken(ctx context.Context, id, token string) error {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE documents SET share_token = ? WHERE id = ?`, token, id)
 	if err != nil {
 		return err
 	}

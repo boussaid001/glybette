@@ -20,6 +20,7 @@ type Document struct {
 	Width     int
 	Height    int
 	Data      string
+	ShareToken string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }

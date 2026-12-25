@@ -131,6 +131,37 @@ func (h *DocumentHandler) Update(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.CreatedAt, d.UpdatedAt)})
 }
 
+type shareDocumentBody struct {
+	Enable bool `json:"enable"`
+}
+
+// Share toggles the public view link. The token is returned so the client
+// can build the share URL; it stays stable across re-enables.
+func (h *DocumentHandler) Share(c *gin.Context) {
+	var body shareDocumentBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	d, err := h.svc.Share(c.Request.Context(), ownerID(c), c.Param("id"), body.Enable)
+	if err != nil {
+		documentError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"shareToken": d.ShareToken})
+}
+
+// PublicView serves a shared document without auth — read-only by
+// construction since the token only ever resolves to a full payload GET.
+func (h *DocumentHandler) PublicView(c *gin.Context) {
+	d, err := h.svc.Shared(c.Request.Context(), c.Param("token"))
+	if err != nil {
+		documentError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.CreatedAt, d.UpdatedAt)})
+}
+
 func (h *DocumentHandler) Delete(c *gin.Context) {
 	if err := h.svc.Delete(c.Request.Context(), ownerID(c), c.Param("id")); err != nil {
 		documentError(c, err)
