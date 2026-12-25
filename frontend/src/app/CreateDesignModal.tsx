@@ -216,18 +216,45 @@ function Scene({ id }: { id: SceneId }) {
   );
 }
 
-type Cat = { id: string; label: string; dot: string };
+type CatIcon = "spark" | "slides" | "insta" | "play" | "poster" | "doc" | "star" | "photo" | "custom";
+type Cat = { id: string; label: string; icon: CatIcon; hue: string };
 const CATS: Cat[] = [
-  { id: "you", label: "For you", dot: "#8b5cf6" },
-  { id: "slides", label: "Presentation", dot: "#f97316" },
-  { id: "social", label: "Social media", dot: "#ec4899" },
-  { id: "video", label: "Video", dot: "#ef4444" },
-  { id: "poster", label: "Poster & print", dot: "#f59e0b" },
-  { id: "doc", label: "Doc", dot: "#2563eb" },
-  { id: "logo", label: "Logo", dot: "#a3c400" },
-  { id: "photo", label: "Photo editor", dot: "#14b8a6" },
-  { id: "custom", label: "Custom size", dot: "#94a3b8" },
+  { id: "you", label: "For you", icon: "spark", hue: "#8b5cf6" },
+  { id: "slides", label: "Presentation", icon: "slides", hue: "#f97316" },
+  { id: "social", label: "Social media", icon: "insta", hue: "#ec4899" },
+  { id: "video", label: "Video", icon: "play", hue: "#ef4444" },
+  { id: "poster", label: "Poster & print", icon: "poster", hue: "#f59e0b" },
+  { id: "doc", label: "Doc", icon: "doc", hue: "#2563eb" },
+  { id: "logo", label: "Logo", icon: "star", hue: "#a3c400" },
+  { id: "photo", label: "Photo editor", icon: "photo", hue: "#14b8a6" },
+  { id: "custom", label: "Custom size", icon: "custom", hue: "#94a3b8" },
 ];
+
+// Small gradient square glyph for the category rail.
+function CatGlyph({ icon, hue }: { icon: CatIcon; hue: string }) {
+  const id = `c-${icon}`;
+  const w = "#fff";
+  return (
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" className="cd-cat-ico">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={hue} />
+          <stop offset="100%" stopColor={`color-mix(in srgb, ${hue} 60%, #18181b)`} />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill={`url(#${id})`} />
+      {icon === "spark" && <path d="m12 5.8 1.5 3.9 4.1.4-3.2 2.6 1 4-3.4-2.1-3.4 2.1 1-4-3.2-2.6 4.1-.4Z" fill={w} />}
+      {icon === "slides" && <><rect x="5" y="6" width="14" height="9" rx="1.6" fill={w} /><path d="M10.4 18h3.2M12 15v3" stroke={w} strokeWidth="1.3" strokeLinecap="round" /><rect x="7.4" y="8.4" width="6" height="1.6" rx=".8" fill={hue} /><circle cx="15" cy="11" r="1.6" fill={hue} opacity=".7" /></>}
+      {icon === "insta" && <><rect x="5.8" y="5.8" width="12.4" height="12.4" rx="3.6" fill="none" stroke={w} strokeWidth="1.6" /><circle cx="12" cy="12" r="3" fill="none" stroke={w} strokeWidth="1.6" /><circle cx="15.9" cy="8.1" r="1.1" fill={w} /></>}
+      {icon === "play" && <><rect x="4" y="6" width="16" height="12" rx="3" fill={w} /><path d="M10.3 9.2v5.6l4.8-2.8Z" fill={hue} /></>}
+      {icon === "poster" && <><rect x="6.5" y="4" width="11" height="16" rx="1.8" fill={w} /><rect x="8.3" y="6.4" width="7.4" height="5" rx="1" fill={hue} opacity=".85" /><rect x="8.3" y="13.4" width="5.6" height="1.4" rx=".7" fill={hue} /><rect x="8.3" y="15.6" width="4.2" height="1.1" rx=".55" fill={hue} opacity=".55" /></>}
+      {icon === "doc" && <><path d="M7.5 4h6.5l3 3v13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20V5.5A1.5 1.5 0 0 1 8.5 4Z" fill={w} /><rect x="8.8" y="9" width="6.4" height="1.4" rx=".7" fill={hue} /><rect x="8.8" y="11.9" width="6.4" height="1.2" rx=".6" fill={hue} opacity=".55" /><rect x="8.8" y="14.5" width="4.2" height="1.2" rx=".6" fill={hue} opacity=".55" /></>}
+      {icon === "star" && <path d="m12 4.6 2 4.9 5.1.5-3.9 3.4 1.1 5-4.3-2.7-4.3 2.7 1.1-5-3.9-3.4 5.1-.5Z" fill={w} />}
+      {icon === "photo" && <><rect x="4" y="5" width="16" height="14" rx="2.4" fill={w} /><circle cx="9" cy="9.5" r="1.7" fill={hue} /><path d="m4.5 16.5 4.2-4.5 3 3.2 3.8-4 4 4.6v2.2a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5Z" fill={hue} opacity=".8" /></>}
+      {icon === "custom" && <rect x="5" y="5" width="14" height="14" rx="3" fill="none" stroke={w} strokeWidth="1.7" strokeDasharray="3.4 2.8" />}
+    </svg>
+  );
+}
 
 type Item = { label: string; size: string; scene: SceneId; cat: string };
 const FREQ: Item[] = [
@@ -348,8 +375,9 @@ export default function CreateDesignModal({ onClose }: { onClose: () => void }) 
             {CATS.map((c) => (
               <button key={c.id} type="button"
                 className={`cd-cat ${cat === c.id ? "is-active" : ""}`}
+                style={{ "--c": c.hue } as React.CSSProperties}
                 onClick={() => { setCat(c.id); setQ(""); }}>
-                <span className="cd-cat-dot" style={{ background: c.dot }} aria-hidden="true" />
+                <CatGlyph icon={c.icon} hue={c.hue} />
                 {c.label}
               </button>
             ))}

@@ -1267,8 +1267,13 @@
   color: var(--text);
   overflow: hidden;
   box-shadow: 0 32px 90px rgba(0, 0, 0, 0.5);
-  animation: cd-pop 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: cd-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+.ap-root[data-theme="light"] .cd-modal {
+  box-shadow: 0 24px 70px rgba(60, 50, 30, 0.22), 0 2px 8px rgba(60, 50, 30, 0.08);
+}
+.ap-root[data-theme="light"] .cd-search { background: #fff; }
+.ap-root[data-theme="light"] .cd-overlay { background: rgba(60, 50, 40, 0.32); }
 @keyframes cd-pop { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 @media (prefers-reduced-motion: reduce) {
   .cd-overlay, .cd-modal, .cd-card { animation: none; }
@@ -1308,15 +1313,21 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 46px;
+  height: 48px;
   padding: 0 16px;
-  border-radius: var(--r-m);
+  border-radius: 13px;
   border: 1.5px solid var(--line);
   background: var(--bg-input);
   color: var(--text-2);
-  transition: border-color 0.18s ease;
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, background 0.2s ease;
 }
-.cd-search:focus-within { border-color: var(--accent-deep); }
+.cd-search:hover { border-color: color-mix(in srgb, var(--text-2) 40%, transparent); }
+.cd-search:focus-within {
+  border-color: var(--accent-deep);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-deep) 16%, transparent);
+}
+.cd-search:focus-within svg { color: var(--accent-deep); }
+.cd-search svg { transition: color 0.2s ease; flex-shrink: 0; }
 .cd-search input {
   flex: 1;
   border: none;
@@ -1345,10 +1356,10 @@
 .cd-cat {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 11px;
+  padding: 8px 12px;
   border: none;
-  border-radius: var(--r-s);
+  border-radius: 10px;
   background: none;
   color: var(--text-2);
   font: inherit;
@@ -1356,15 +1367,27 @@
   font-weight: 550;
   text-align: left;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
 }
 .cd-cat:hover { background: var(--bg-input); color: var(--text); }
-.cd-cat.is-active { background: color-mix(in srgb, var(--accent) 16%, var(--bg-input)); color: var(--text); }
-.cd-cat-dot { width: 11px; height: 11px; border-radius: 3.5px; flex-shrink: 0; }
+.cd-cat:active { transform: scale(0.97); }
+.cd-cat.is-active {
+  background: color-mix(in srgb, var(--c, var(--accent)) 15%, transparent);
+  color: var(--text);
+  font-weight: 650;
+}
+.cd-cat-ico {
+  flex-shrink: 0;
+  border-radius: 6px;
+  filter: saturate(.9);
+  transition: filter 0.18s ease, transform 0.18s ease;
+}
+.cd-cat:hover .cd-cat-ico, .cd-cat.is-active .cd-cat-ico { filter: saturate(1.1); transform: scale(1.08); }
 .cd-content {
   flex: 1;
   overflow-y: auto;
   padding: 18px 24px 24px;
+  scroll-behavior: smooth;
 }
 .cd-section { margin-bottom: 26px; }
 .cd-section h3 {
@@ -1380,7 +1403,10 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding: 2px;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
 }
+.cd-row .cd-card { scroll-snap-align: start; }
 .cd-row::-webkit-scrollbar { display: none; }
 .cd-grid {
   display: grid;
@@ -1416,9 +1442,11 @@
 }
 .cd-card:hover .cd-card-art {
   transform: translateY(-3px);
-  border-color: rgba(215, 255, 63, 0.4);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  border-color: color-mix(in srgb, var(--text-2) 35%, transparent);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
 }
+.cd-scene { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cd-card:hover .cd-scene { transform: scale(1.06); }
 .cd-scene {
   display: block;
   width: 100%;
@@ -1429,14 +1457,6 @@
   height: 100%;
   object-fit: cover;
   display: block;
-}
-.cd-card-chip {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 12px rgba(0,0,0,.18);
 }
 .cd-card-label { font-size: 12.5px; font-weight: 600; }
 .cd-card-size { font-size: 11px; color: var(--text-2); margin-top: 1px; }
