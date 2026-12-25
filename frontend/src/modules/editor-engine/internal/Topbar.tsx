@@ -18,8 +18,7 @@ export function Topbar({
   onExit,
   onPresent,
   onPresentFullscreen,
-  onExportPng,
-  onExportPdf,
+  onOpenExport,
   onShare,
   onDelete,
   onDuplicate,
@@ -28,8 +27,7 @@ export function Topbar({
   onExit: () => void;
   onPresent: () => void;
   onPresentFullscreen: () => void;
-  onExportPng: () => void;
-  onExportPdf: () => void;
+  onOpenExport: () => void;
   onShare: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
@@ -121,24 +119,9 @@ export function Topbar({
             </div>
           )}
         </div>
-        <div className="ed-exportwrap">
-          <button className="ed-btn ed-btn-primary" type="button" onClick={() => setMenu(menu === "export" ? null : "export")}>
-            Export
-            <svg viewBox="0 0 12 12" width="10" height="10"><path d="m3 4.5 3 3 3-3" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </button>
-          {menu === "export" && (
-            <div className="ed-exportmenu" role="menu">
-              <button type="button" onClick={() => { setMenu(null); onExportPng(); }}>
-                <strong>PNG image</strong>
-                <span>Current slide, full resolution</span>
-              </button>
-              <button type="button" onClick={() => { setMenu(null); onExportPdf(); }}>
-                <strong>PDF document</strong>
-                <span>Every page, print-ready</span>
-              </button>
-            </div>
-          )}
-        </div>
+        <button className="ed-btn ed-btn-primary" type="button" onClick={onOpenExport}>
+          Export
+        </button>
       </div>
     </header>
   );

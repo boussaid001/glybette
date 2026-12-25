@@ -16,19 +16,22 @@ export function PagePreview({
   docWidth,
   docHeight,
   stageRef,
+  transparent = false,
 }: {
   page: SlidePage;
   width: number;
   docWidth: number;
   docHeight: number;
   stageRef?: (stage: Konva.Stage | null) => void;
+  /** Skip the artboard background — for transparent PNG export. */
+  transparent?: boolean;
 }) {
   const zoom = width / docWidth;
   const height = docHeight * zoom;
   return (
     <Stage ref={stageRef as never} width={width} height={height} listening={false} style={{ pointerEvents: "none" }}>
       <Layer scaleX={zoom} scaleY={zoom}>
-        <BackgroundRect page={page} docWidth={docWidth} docHeight={docHeight} />
+        {!transparent && <BackgroundRect page={page} docWidth={docWidth} docHeight={docHeight} />}
         {page.elements.map((el) => {
           const props = {
             element: el,

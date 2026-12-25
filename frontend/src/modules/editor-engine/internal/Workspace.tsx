@@ -35,6 +35,12 @@ import { useFontLoader } from "./useFontLoader";
 import { BackgroundChip } from "./BackgroundChip";
 import { CropDialog } from "./CropDialog";
 import type { UploadsApi } from "./UploadsPanel";
+import { ExportDialog } from "./ExportDialog";
+import type { ExportOptions } from "./ExportDialog";
+import { exportPptx } from "./exportPptx";
+import { recordVideo } from "./exportVideo";
+import { pageToSvg } from "@core/export/svg";
+import { VideoCapture } from "./VideoCapture";
 
 /**
  * The full editor workspace — topbar, sidebar, canvas, filmstrip. Owns the
@@ -75,7 +81,15 @@ export function EditorWorkspace({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [exportPageIndex, setExportPageIndex] = useState<number | null>(null);
+  const [exportElement, setExportElement] = useState<DocElement | null>(null);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [videoPageIndex, setVideoPageIndex] = useState<number | null>(null);
+  const [videoProgress, setVideoProgress] = useState<string | null>(null);
   const exportStage = useRef<Konva.Stage | null>(null);
+  const [exportOpts, setExportOpts] = useState<{ scale?: number; mimeType?: string; quality?: number; transparent?: boolean }>({});
+  const exportElementStage = useRef<Konva.Stage | null>(null);
+  const videoStage = useRef<Konva.Stage | null>(null);
+  const elementResolve = useRef<((png: string | null) => void) | null>(null);
   const exportResolve = useRef<((png: string) => void) | null>(null);
 
   // ---- clipboard: serialized into localStorage so paste survives reloads ----
@@ -267,10 +281,21 @@ export function EditorWorkspace({
 
   // ---- export rasterizer: hidden PagePreview, stage.toDataURL at full res ----
   const capturePage = useCallback(
-    (index: number) =>
+    (index: number, opts?: { scale?: number; mimeType?: string; quality?: number; transparent?: boolean }) =>
       new Promise<string>((resolve) => {
         exportResolve.current = resolve;
+        setExportOpts(opts ?? {});
         setExportPageIndex(index);
+      }),
+    [],
+  );
+
+  // capture one element alone on transparency — pptx flattening of composites
+  const captureElement = useCallback(
+    (_page: unknown, element: DocElement) =>
+      new Promise<string | null>((resolve) => {
+        elementResolve.current = resolve;
+        setExportElement(element);
       }),
     [],
   );
@@ -282,14 +307,37 @@ export function EditorWorkspace({
       const stage = exportStage.current;
       const resolve = exportResolve.current;
       if (!stage || !resolve || !doc) return;
-      const thumbWidth = 480;
-      const pixelRatio = doc.width / thumbWidth;
-      resolve(stage.toDataURL({ pixelRatio, mimeType: "image/png" }));
+      const opts = exportOpts;
+      const scale = opts.scale ?? 1;
+      const pixelRatio = (doc.width / 480) * scale;
+      resolve(stage.toDataURL({
+        pixelRatio,
+        mimeType: opts.mimeType ?? "image/png",
+        ...(opts.quality !== undefined ? { quality: opts.quality } : {}),
+      }));
       exportResolve.current = null;
       setExportPageIndex(null);
     }, 350); // images are cache-warm; this covers the first decode pass
     return () => window.clearTimeout(timer);
-  }, [exportPageIndex, doc]);
+  }, [exportPageIndex, doc, exportOpts]);
+
+  // single-element capture for pptx flattening
+  useEffect(() => {
+    if (!exportElement || !elementResolve.current) return;
+    const timer = window.setTimeout(() => {
+      const stage = exportElementStage.current;
+      const resolve = elementResolve.current;
+      if (!stage || !resolve) return;
+      try {
+        resolve(stage.toDataURL({ pixelRatio: 2, mimeType: "image/png" }));
+      } catch {
+        resolve(null);
+      }
+      elementResolve.current = null;
+      setExportElement(null);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [exportElement]);
 
   const download = (href: string, name: string) => {
     const a = document.createElement("a");
@@ -300,35 +348,116 @@ export function EditorWorkspace({
 
   const slug = (doc?.title ?? "presentation").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "presentation";
 
-  const exportPng = async () => {
+  const pageIndexes = (which: "current" | "all") => {
+    if (!doc) return [];
+    if (which === "all") return doc.pages.map((_, i) => i);
+    const current = doc.pages.findIndex((p) => p.id === useDocumentStore.getState().activePageId);
+    return [Math.max(0, current)];
+  };
+
+  const runExport = async (opts: ExportOptions) => {
     if (!doc || exporting) return;
     setExporting(true);
+    setExportDialogOpen(false);
     try {
-      const index = doc.pages.findIndex((p) => p.id === useDocumentStore.getState().activePageId);
-      const png = await capturePage(Math.max(0, index));
-      download(png, `${slug}-slide-${Math.max(0, index) + 1}.png`);
+      const indexes = pageIndexes(opts.pages);
+      switch (opts.format) {
+        case "png":
+        case "jpg": {
+          const mime = opts.format === "jpg" ? "image/jpeg" : "image/png";
+          for (const i of indexes) {
+            const data = await capturePage(i, {
+              scale: opts.scale, mimeType: mime, quality: opts.quality,
+              transparent: opts.format === "png" && opts.transparent,
+            });
+            download(data, `${slug}-slide-${i + 1}.${opts.format}`);
+          }
+          break;
+        }
+        case "pdf": {
+          const { jsPDF } = await import("jspdf");
+          const pdf = new jsPDF({
+            orientation: "landscape", unit: "px",
+            format: [doc.width, doc.height], hotfixes: ["px_scaling"],
+          });
+          for (let n = 0; n < indexes.length; n++) {
+            const png = await capturePage(indexes[n]!);
+            if (n > 0) pdf.addPage([doc.width, doc.height], "landscape");
+            pdf.addImage(png, "PNG", 0, 0, doc.width, doc.height);
+          }
+          pdf.save(`${slug}.pdf`);
+          break;
+        }
+        case "pptx": {
+          await exportPptx(doc, indexes, captureElement);
+          break;
+        }
+        case "svg": {
+          const page = doc.pages[indexes[0] ?? 0];
+          if (page) {
+            const { svg } = pageToSvg(page, doc.width, doc.height);
+            const blob = new Blob([svg], { type: "image/svg+xml" });
+            const url = URL.createObjectURL(blob);
+            download(url, `${slug}-slide-${(indexes[0] ?? 0) + 1}.svg`);
+            window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+          }
+          break;
+        }
+        case "video": {
+          setVideoProgress("Preparing…");
+          setVideoPageIndex(0);
+          // the stage canvas exists after the recorder view mounts
+          await new Promise((r) => window.setTimeout(r, 700));
+          const canvas = videoStage.current?.container().querySelector("canvas");
+          if (canvas) {
+            const blob = await recordVideo({
+              doc,
+              canvas,
+              setPageIndex: (i) => {
+                setVideoPageIndex(i);
+                setVideoProgress(`Recording page ${i + 1} of ${doc.pages.length}…`);
+              },
+            });
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              download(url, `${slug}.webm`);
+              window.setTimeout(() => URL.revokeObjectURL(url), 8000);
+            }
+          }
+          setVideoProgress(null);
+          setVideoPageIndex(null);
+          break;
+        }
+      }
     } finally {
       setExporting(false);
     }
   };
 
-  const exportPdf = async () => {
+  const printDeck = async () => {
     if (!doc || exporting) return;
     setExporting(true);
     try {
-      const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF({
-        orientation: "landscape",
-        unit: "px",
-        format: [doc.width, doc.height],
-        hotfixes: ["px_scaling"],
-      });
+      const images: string[] = [];
       for (let i = 0; i < doc.pages.length; i++) {
-        const png = await capturePage(i);
-        if (i > 0) pdf.addPage([doc.width, doc.height], "landscape");
-        pdf.addImage(png, "PNG", 0, 0, doc.width, doc.height);
+        images.push(await capturePage(i));
       }
-      pdf.save(`${slug}.pdf`);
+      const sheet = document.createElement("div");
+      sheet.className = "ed-printsheet";
+      for (const src of images) {
+        const img = document.createElement("img");
+        img.src = src;
+        sheet.appendChild(img);
+      }
+      document.body.appendChild(sheet);
+      const cleanup = () => {
+        sheet.remove();
+        window.removeEventListener("afterprint", cleanup);
+      };
+      window.addEventListener("afterprint", cleanup);
+      window.print();
+      // afterprint doesn't fire everywhere — backstop
+      window.setTimeout(cleanup, 60_000);
     } finally {
       setExporting(false);
     }
@@ -411,8 +540,7 @@ export function EditorWorkspace({
           setPresenting(true);
           void document.documentElement.requestFullscreen?.().catch(() => undefined);
         }}
-        onExportPng={() => void exportPng()}
-        onExportPdf={() => void exportPdf()}
+        onOpenExport={() => setExportDialogOpen(true)}
         onShare={() => setShareOpen(true)}
         onDelete={onDelete}
         onDuplicate={onDuplicate}
@@ -471,6 +599,7 @@ export function EditorWorkspace({
             width={480}
             docWidth={doc.width}
             docHeight={doc.height}
+            transparent={exportOpts.transparent ?? false}
             stageRef={(stage) => {
               exportStage.current = stage;
             }}
@@ -494,6 +623,48 @@ export function EditorWorkspace({
             useDocumentStore.getState().setCropElementId(null);
           }}
           onClose={() => useDocumentStore.getState().setCropElementId(null)}
+        />
+      )}
+      {exportElement && doc && (
+        <div className="ed-export-hidden" aria-hidden="true">
+          <PagePreview
+            page={{
+              id: "capture", background: "transparent",
+              elements: [{ ...exportElement, x: 0, y: 0, rotation: 0 } as DocElement],
+            }}
+            width={Math.max(1, Math.round(exportElement.width / 2))}
+            docWidth={exportElement.width}
+            docHeight={exportElement.height}
+            transparent
+            stageRef={(stage) => {
+              exportElementStage.current = stage;
+            }}
+          />
+        </div>
+      )}
+      {videoPageIndex !== null && doc && (
+        <div className="ed-export-video" aria-hidden="true" style={{ height: Math.round(384 * (doc.height / doc.width)) }}>
+          <div style={{ transform: `scale(${384 / 1280})`, transformOrigin: "top left", width: 1280 }}>
+            <VideoCapture
+              pageIndex={videoPageIndex}
+              page={doc.pages[videoPageIndex] ?? doc.pages[0]!}
+              width={1280}
+              docWidth={doc.width}
+              docHeight={doc.height}
+              stageRef={(stage) => {
+                videoStage.current = stage;
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {videoProgress && <div className="ed-exporting">{videoProgress}</div>}
+      {exportDialogOpen && doc && (
+        <ExportDialog
+          pageCount={doc.pages.length}
+          onExport={(opts) => void runExport(opts)}
+          onPrint={() => void printDeck()}
+          onClose={() => setExportDialogOpen(false)}
         />
       )}
       {shareOpen && (

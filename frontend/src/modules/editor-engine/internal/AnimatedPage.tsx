@@ -1,3 +1,4 @@
+import type Konva from "konva";
 import { Group, Layer, Rect, Stage } from "react-konva";
 import type { Element as DocElement, SlidePage } from "@core/document";
 import { ImageNode, MiscNode, ShapeNode, TextNode } from "./nodes";
@@ -40,6 +41,7 @@ export function AnimatedPage({
   docWidth,
   docHeight,
   timeMs,
+  stageRef,
 }: {
   page: SlidePage;
   width: number;
@@ -47,12 +49,13 @@ export function AnimatedPage({
   docHeight: number;
   /** Milliseconds since the page appeared. */
   timeMs: number;
+  stageRef?: (stage: Konva.Stage | null) => void;
 }) {
   const zoom = width / docWidth;
   const height = docHeight * zoom;
 
   return (
-    <Stage width={width} height={height} listening={false} style={{ pointerEvents: "none" }}>
+    <Stage ref={stageRef as never} width={width} height={height} listening={false} style={{ pointerEvents: "none" }}>
       <Layer scaleX={zoom} scaleY={zoom}>
         {page.backgroundGradient ? (
           <Rect

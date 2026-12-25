@@ -1958,3 +1958,131 @@
   bottom: auto;
   z-index: 300;
 }
+
+/* ---- export dialog ---- */
+.ed-exportdialog {
+  width: min(480px, calc(100vw - 32px));
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+  animation: ed-pop 0.18s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ed-exportdialog-head { display: flex; align-items: center; justify-content: space-between; }
+.ed-exportdialog-head h3 { margin: 0; font-size: 17px; font-weight: 650; }
+.ed-exportformats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.ed-exportformats button {
+  padding: 9px 0;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ed-exportformats button:hover { border-color: var(--text); color: var(--text); }
+.ed-exportformats button.is-active {
+  background: color-mix(in srgb, var(--accent, #c3f26a) 16%, transparent);
+  border-color: var(--accent, #c3f26a);
+  color: var(--text);
+}
+.ed-exportrow { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.ed-exportrow > span:first-child { width: 64px; color: var(--muted); flex-shrink: 0; }
+.ed-exportrow input[type="range"] { flex: 1; accent-color: var(--accent, #c3f26a); }
+.ed-exportrow em { font-style: normal; font-size: 12px; color: var(--muted); width: 34px; text-align: right; }
+.ed-checkrow { cursor: pointer; }
+.ed-checkrow input { accent-color: var(--accent, #c3f26a); }
+.ed-segmented { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.ed-segmented button {
+  padding: 7px 14px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+.ed-segmented button + button { border-left: 1px solid var(--line); }
+.ed-segmented button.is-active { background: color-mix(in srgb, var(--accent, #c3f26a) 18%, transparent); color: var(--text); }
+.ed-segmented button:disabled { opacity: 0.4; cursor: default; }
+.ed-exportnote { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.ed-exportdialog-foot { display: flex; justify-content: space-between; margin-top: 4px; }
+.ed-btnprimary {
+  padding: 10px 22px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(180deg, #d4f77e, #b5e853);
+  color: #1a2107;
+  font-weight: 650;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+.ed-btnprimary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(195, 242, 106, 0.3); }
+.ed-btnghost {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ed-btnghost:hover { border-color: var(--text); }
+.ed-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 8, 6, 0.45);
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(3px);
+}
+/* the recording monitor must stay visible — occluded canvases never composite,
+   so captureStream would starve. a live preview is better UX anyway. */
+.ed-export-video {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 250;
+  width: 384px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.ed-export-video::after {
+  content: "● REC";
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ff5f56;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  animation: ed-recblink 1.2s ease-in-out infinite;
+}
+@keyframes ed-recblink { 50% { opacity: 0.35; } }
+
+/* ---- print sheet: hidden on screen, only content visible when printing ---- */
+.ed-printsheet { display: none; }
+@media print {
+  body > #root { display: none !important; }
+  .ed-printsheet { display: block !important; }
+  .ed-printsheet img {
+    width: 100%;
+    page-break-after: always;
+    break-after: page;
+    display: block;
+  }
+  .ed-printsheet img:last-child { page-break-after: auto; break-after: auto; }
+  @page { margin: 0; size: landscape; }
+}
