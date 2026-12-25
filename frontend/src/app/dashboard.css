@@ -1259,8 +1259,8 @@
 .cd-modal {
   display: flex;
   flex-direction: column;
-  width: min(880px, 100%);
-  height: min(600px, 88dvh);
+  width: min(1080px, 100%);
+  height: min(700px, 92dvh);
   border-radius: var(--r-l);
   border: 1px solid var(--line);
   background: var(--bg-card);
@@ -1390,7 +1390,7 @@
 .cd-card {
   display: flex;
   flex-direction: column;
-  width: 160px;
+  width: 148px;
   flex-shrink: 0;
   border: none;
   background: none;
@@ -1407,6 +1407,7 @@
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
+  overflow: hidden;
   border-radius: var(--r-m);
   background: var(--bg-input);
   border: 1px solid var(--line);
@@ -1417,6 +1418,20 @@
   transform: translateY(-3px);
   border-color: rgba(215, 255, 63, 0.4);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+}
+.cd-card-glyph {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .18));
+}
+.cd-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .cd-card-chip {
   display: grid;
