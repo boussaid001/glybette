@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { LandingPage } from "@modules/landing";
 import AuthPage from "./AuthPage";
 import DashboardPage from "./DashboardPage";
@@ -11,6 +11,11 @@ const ProductPreview = lazy(() => import("./ProductPreview"));
 const EditorPage = lazy(() => import("./EditorPage"));
 const SharedViewPage = lazy(() => import("./SharedViewPage"));
 const JoinPage = lazy(() => import("./JoinPage"));
+
+function EditorRedirect() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={`/design/${id}`} replace />;
+}
 
 function PreviewFallback() {
   return (
@@ -43,7 +48,7 @@ export default function App() {
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route
-          path="/editor/:id"
+          path="/design/:id"
           element={
             <Suspense fallback={<div className="ed-boot" role="status"><span className="ed-boot-ring" /></div>}>
               <EditorPage />
@@ -67,6 +72,7 @@ export default function App() {
           }
         />
         <Route path="/app" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/editor/:id" element={<EditorRedirect />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/changelog" element={<StaticPage page="changelog" />} />
         <Route path="/docs" element={<StaticPage page="docs" />} />

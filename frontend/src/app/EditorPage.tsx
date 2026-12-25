@@ -102,7 +102,7 @@ export default function EditorPage() {
       data: JSON.stringify({ pages: state.doc.pages }),
     });
     // the effect re-runs on id change and loads the copy fresh
-    navigate(`/editor/${copy.id}`);
+    navigate(`/design/${copy.id}`);
   };
 
   const uploadsApi = {

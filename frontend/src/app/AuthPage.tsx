@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, login, oauthURL, requestCode, verifyCode } from "./api";
 import "./auth.css";
 
@@ -17,9 +17,15 @@ function fmtClock(total: number) {
   return `${m}:${sec}`;
 }
 
+// Only internal paths are honored — open redirects are a phishing vector.
+function safeNext(next: string | null): string {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+}
+
 export default function AuthPage({ mode }: AuthPageProps) {
   const signup = mode === "signup";
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [step, setStep] = useState<"email" | "code">("email");
   const [usePassword, setUsePassword] = useState(false);
   const [password, setPassword] = useState("");
@@ -54,7 +60,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
     try {
       if (usePassword) {
         await login(email, password);
-        navigate("/dashboard", { replace: true });
+        navigate(safeNext(searchParams.get("next")), { replace: true });
         return;
       }
       await requestCode(email);
@@ -101,7 +107,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
     setError("");
     try {
       await verifyCode(email, digits.join(""));
-      navigate("/dashboard", { replace: true });
+      navigate(safeNext(searchParams.get("next")), { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed");
       setBusy(false);

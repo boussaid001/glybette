@@ -34,7 +34,7 @@ export default function JoinPage() {
       try {
         const result = await acceptInvite(token);
         if (!alive) return;
-        navigate(`/editor/${result.document.id}`, { replace: true });
+        navigate(`/design/${result.document.id}`, { replace: true });
       } catch {
         if (!alive) return;
         setState("error");

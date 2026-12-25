@@ -24,6 +24,7 @@ type collaboratorDTO struct {
 	Role      string `json:"role"`
 	Email     string `json:"email"`
 	Name      string `json:"name"`
+	AvatarURL string `json:"avatarUrl"`
 	CreatedAt string `json:"createdAt"`
 }
 
@@ -46,7 +47,7 @@ func (h *CollabHandler) List(c *gin.Context) {
 	for _, collab := range list {
 		out = append(out, collaboratorDTO{
 			UserID: collab.UserID, Role: collab.Role, Email: collab.UserEmail,
-			Name: collab.UserName, CreatedAt: collab.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			Name: collab.UserName, AvatarURL: collab.AvatarURL, CreatedAt: collab.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"collaborators": out})

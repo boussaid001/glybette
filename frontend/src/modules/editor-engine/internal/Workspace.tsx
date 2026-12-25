@@ -97,6 +97,7 @@ export function EditorWorkspace({
   const cropElementId = useDocumentStore((s) => s.cropElementId);
   useFontLoader();
   const collabRole = useCollabStore((s) => s.role);
+  const editMode = useCollabStore((s) => s.mode);
   const collabPeers = useCollabStore((s) => s.peers);
   const collabConnected = useCollabStore((s) => s.connected);
 
@@ -116,8 +117,8 @@ export function EditorWorkspace({
   // role gates the entire edit surface through the store's single choke point
   useEffect(() => {
     if (!collabConnected || !collabRole) return;
-    useDocumentStore.getState().setEditable(selectCanEdit({ role: collabRole }));
-  }, [collabRole, collabConnected]);
+    useDocumentStore.getState().setEditable(selectCanEdit({ role: collabRole, mode: editMode }));
+  }, [collabRole, collabConnected, editMode]);
 
   // selection broadcasts — presence for peer highlight outlines
   const selectedForPresence = useDocumentStore((s) => s.selectedIds);
@@ -642,11 +643,15 @@ export function EditorWorkspace({
       )}
       {collabPeers.length > 0 && (
         <div className="ed-peers" aria-label="People editing">
-          {collabPeers.slice(0, 5).map((p) => (
-            <span key={p.id} className="ed-peer-avatar" style={{ background: p.color }} title={p.name}>
-              {p.name.slice(0, 1).toUpperCase()}
-            </span>
-          ))}
+          {collabPeers.slice(0, 5).map((p) =>
+            p.avatarUrl ? (
+              <img key={p.id} className="ed-peer-avatar ed-peer-avatar-img" src={p.avatarUrl} alt={p.name} title={p.name} referrerPolicy="no-referrer" />
+            ) : (
+              <span key={p.id} className="ed-peer-avatar" style={{ background: p.color }} title={p.name}>
+                {p.name.slice(0, 1).toUpperCase()}
+              </span>
+            ),
+          )}
           {collabPeers.length > 5 && <span className="ed-peer-more">+{collabPeers.length - 5}</span>}
         </div>
       )}

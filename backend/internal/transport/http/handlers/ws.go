@@ -23,13 +23,14 @@ type CollabHub struct {
 }
 
 type wsClient struct {
-	conn     *websocket.Conn
-	send     chan []byte
-	userID   string
-	userName string
-	color    string
-	docID    string
-	canWrite bool
+	conn      *websocket.Conn
+	send      chan []byte
+	userID    string
+	userName  string
+	avatarURL string
+	color     string
+	docID     string
+	canWrite  bool
 }
 
 func NewCollabHub() *CollabHub {
@@ -55,15 +56,16 @@ type wsMessage struct {
 }
 
 type wsPeer struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Color string `json:"color"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Color     string `json:"color"`
+	AvatarURL string `json:"avatarUrl,omitempty"`
 }
 
 var peerColors = []string{"#8b5cf6", "#06b6d4", "#f59e0b", "#10b981", "#ef4444", "#ec4899", "#3b82f6"}
 
 // Serve upgrades the connection and joins the document room.
-func (h *CollabHub) Serve(c *gin.Context, collabs *service.CollabService, userID, userName, docID string) {
+func (h *CollabHub) Serve(c *gin.Context, collabs *service.CollabService, userID, userName, avatarURL, docID string) {
 	access, err := collabs.Access(context.Background(), docID, userID)
 	if err != nil || access == "" {
 		c.JSON(http.StatusForbidden, gin.H{"error": "no access to this document"})
@@ -87,7 +89,7 @@ func (h *CollabHub) Serve(c *gin.Context, collabs *service.CollabService, userID
 	}
 	client := &wsClient{
 		conn: conn, send: make(chan []byte, 64),
-		userID: userID, userName: userName, docID: docID,
+		userID: userID, userName: userName, avatarURL: avatarURL, docID: docID,
 		color:    peerColors[colorCount%len(peerColors)],
 		canWrite: access == "owner" || access == "editor",
 	}
@@ -99,9 +101,9 @@ func (h *CollabHub) Serve(c *gin.Context, collabs *service.CollabService, userID
 
 	// announce + roster
 	if !alreadyPresent {
-		h.broadcastExcept(docID, client, wsMessage{Type: "peer-join", Peer: &wsPeer{ID: userID, Name: userName, Color: client.color}})
+		h.broadcastExcept(docID, client, wsMessage{Type: "peer-join", Peer: &wsPeer{ID: userID, Name: userName, Color: client.color, AvatarURL: avatarURL}})
 	}
-	client.write(wsMessage{Type: "welcome", Role: access, Self: &wsPeer{ID: userID, Name: userName, Color: client.color}, Peers: h.roster(docID, client)})
+	client.write(wsMessage{Type: "welcome", Role: access, Self: &wsPeer{ID: userID, Name: userName, Color: client.color, AvatarURL: avatarURL}, Peers: h.roster(docID, client)})
 
 	go client.writeLoop()
 	client.readLoop(h)
@@ -117,7 +119,7 @@ func (h *CollabHub) roster(docID string, except *wsClient) []wsPeer {
 			continue
 		}
 		seen[c.userID] = true
-		out = append(out, wsPeer{ID: c.userID, Name: c.userName, Color: c.color})
+		out = append(out, wsPeer{ID: c.userID, Name: c.userName, Color: c.color, AvatarURL: c.avatarURL})
 	}
 	if out == nil {
 		out = []wsPeer{}
@@ -202,7 +204,7 @@ func (c *wsClient) readLoop(h *CollabHub) {
 		if err := json.Unmarshal(data, &msg); err != nil {
 			continue
 		}
-		peer := &wsPeer{ID: c.userID, Name: c.userName, Color: c.color}
+		peer := &wsPeer{ID: c.userID, Name: c.userName, Color: c.color, AvatarURL: c.avatarURL}
 		switch msg.Type {
 		case "patch":
 			if !c.canWrite {
@@ -220,7 +222,7 @@ func (c *wsClient) readLoop(h *CollabHub) {
 
 // WsHandler is the gin endpoint: validates the JWT from the query string
 // (browsers can't set headers on websocket upgrades) then joins the room.
-func WsHandler(hub *CollabHub, collabs *service.CollabService, parseToken func(string) (string, error), userName func(string) string) gin.HandlerFunc {
+func WsHandler(hub *CollabHub, collabs *service.CollabService, parseToken func(string) (string, error), userInfo func(string) (string, string)) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// The HttpOnly access cookie rides the upgrade request automatically —
 		// preferable to a query token, which would leak into logs. Query param
@@ -243,11 +245,11 @@ func WsHandler(hub *CollabHub, collabs *service.CollabService, parseToken func(s
 			c.JSON(http.StatusBadRequest, gin.H{"error": "missing document id"})
 			return
 		}
-		name := userName(userID)
+		name, avatar := userInfo(userID)
 		if name == "" {
 			name = "Guest"
 		}
 		log.Printf("ws join doc=%s user=%s", docID, userID)
-		hub.Serve(c, collabs, userID, name, docID)
+		hub.Serve(c, collabs, userID, name, avatar, docID)
 	}
 }

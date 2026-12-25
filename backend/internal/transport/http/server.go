@@ -13,7 +13,7 @@ import (
 	mw "glybette.com/backend/internal/transport/http/middleware"
 )
 
-func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, brandKits *service.BrandKitService, versions *service.VersionService, comments *service.CommentService, collabs *service.CollabService, userNameOf func(string) string, issuer token.Issuer) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, brandKits *service.BrandKitService, versions *service.VersionService, comments *service.CommentService, collabs *service.CollabService, userNameOf func(string) (string, string), issuer token.Issuer) *gin.Engine {
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}

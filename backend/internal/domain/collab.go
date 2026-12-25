@@ -15,6 +15,7 @@ type Collaborator struct {
 	Role       string
 	UserEmail  string
 	UserName   string
+	AvatarURL  string
 	CreatedAt  time.Time
 }
 

@@ -19,9 +19,9 @@ type ServerMessage = {
   patch?: DocPatch;
   presence?: { cursor?: { x: number; y: number; pageId: string } | null; selection?: string[] | null };
   from?: { id: string; name: string; color: string };
-  self?: { id: string; name: string; color: string };
-  peers?: { id: string; name: string; color: string }[];
-  peer?: { id: string; name: string; color: string };
+  self?: { id: string; name: string; color: string; avatarUrl?: string };
+  peers?: { id: string; name: string; color: string; avatarUrl?: string }[];
+  peer?: { id: string; name: string; color: string; avatarUrl?: string };
 };
 
 export class CollabClient {

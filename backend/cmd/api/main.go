@@ -60,15 +60,16 @@ func main() {
 	}
 	comments.AccessOf = docs.AccessOf
 	versions.AccessOf = docs.AccessOf
-	userNameOf := func(userID string) string {
+	userNameOf := func(userID string) (string, string) {
 		u, err := store.ByID(context.Background(), userID)
 		if err != nil || u == nil {
-			return ""
+			return "", ""
 		}
-		if u.Name != "" {
-			return u.Name
+		name := u.Name
+		if name == "" {
+			name = u.Email
 		}
-		return u.Email
+		return name, u.AvatarURL
 	}
 
 	// Seed the credential admin from env before serving traffic.

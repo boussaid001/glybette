@@ -463,7 +463,7 @@ export default function CreateDesignModal({ onClose }: { onClose: () => void }) 
     })
       .then((created) => {
         onClose();
-        navigate(`/editor/${created.id}`);
+        navigate(`/design/${created.id}`);
       })
       .catch(() => {
         setBusy(null);

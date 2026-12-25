@@ -171,6 +171,7 @@ export type CollaboratorInfo = {
   role: "viewer" | "editor";
   email: string;
   name: string;
+  avatarUrl?: string;
   createdAt: string;
 };
 

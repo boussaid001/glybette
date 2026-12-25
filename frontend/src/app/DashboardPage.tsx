@@ -279,7 +279,7 @@ export default function DashboardPage() {
       height: card.h,
       data: serializeDocument(doc),
     })
-      .then((created) => navigate(`/editor/${created.id}`))
+      .then((created) => navigate(`/design/${created.id}`))
       .catch(() => setCreating(null));
   };
 
@@ -631,7 +631,7 @@ export default function DashboardPage() {
                       key={d.id}
                       className="ap-recent-tpl ap-recent-doc"
                       type="button"
-                      onClick={() => navigate(`/editor/${d.id}`)}
+                      onClick={() => navigate(`/design/${d.id}`)}
                     >
                       <span className="ap-recent-tpl-art ap-recent-docart" aria-hidden="true">
                         <svg viewBox="0 0 44 44" width="46" height="46">
@@ -679,7 +679,7 @@ export default function DashboardPage() {
                         key={d.id}
                         className="ap-recent-tpl ap-recent-doc"
                         type="button"
-                        onClick={() => navigate(`/editor/${d.id}`)}
+                        onClick={() => navigate(`/design/${d.id}`)}
                       >
                         <span className="ap-recent-tpl-art ap-recent-docart" aria-hidden="true">
                           <svg viewBox="0 0 44 44" width="46" height="46">

@@ -728,7 +728,7 @@ func (s *Store) RemoveCollaborator(ctx context.Context, documentID, userID strin
 func scanCollaborator(row interface{ Scan(...any) error }) (*domain.Collaborator, error) {
 	var c domain.Collaborator
 	var created string
-	err := row.Scan(&c.DocumentID, &c.UserID, &c.Role, &c.UserEmail, &c.UserName, &created)
+	err := row.Scan(&c.DocumentID, &c.UserID, &c.Role, &c.UserEmail, &c.UserName, &c.AvatarURL, &created)
 	if err != nil {
 		return nil, err
 	}
@@ -736,7 +736,7 @@ func scanCollaborator(row interface{ Scan(...any) error }) (*domain.Collaborator
 	return &c, nil
 }
 
-const collabCols = `c.document_id,c.user_id,c.role,COALESCE(u.email,''),COALESCE(u.name,''),c.created_at`
+const collabCols = `c.document_id,c.user_id,c.role,COALESCE(u.email,''),COALESCE(u.name,''),COALESCE(u.avatar_url,''),c.created_at`
 
 func (s *Store) CollaboratorsByDocument(ctx context.Context, documentID string) ([]domain.Collaborator, error) {
 	rows, err := s.db.QueryContext(ctx,

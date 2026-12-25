@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 export type CollabShareApi = {
-  listCollaborators: () => Promise<{ userId: string; role: "viewer" | "editor"; email: string; name: string }[]>;
+  listCollaborators: () => Promise<{ userId: string; role: "viewer" | "editor"; email: string; name: string; avatarUrl?: string }[]>;
   removeCollaborator: (userId: string) => Promise<void>;
   createInvite: (role: "viewer" | "editor", email: string) => Promise<{ token: string }>;
 };
@@ -31,7 +31,7 @@ export function ShareDialog({
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteMsg, setInviteMsg] = useState("");
   const [collaborators, setCollaborators] = useState<
-    { userId: string; role: "viewer" | "editor"; email: string; name: string }[]
+    { userId: string; role: "viewer" | "editor"; email: string; name: string; avatarUrl?: string }[]
   >([]);
   const [inviteLinks, setInviteLinks] = useState<{ role: "viewer" | "editor"; url: string }[]>([]);
 
@@ -106,9 +106,28 @@ export function ShareDialog({
           </button>
         </div>
 
+        {collabApi && collaborators.length > 0 && (
+          <div className="ed-share-people" aria-label="People with access">
+            {collaborators.slice(0, 6).map((c) =>
+              c.avatarUrl ? (
+                <img key={c.userId} className="ed-share-person" src={c.avatarUrl} alt={c.name || c.email} title={`${c.name || c.email} — ${c.role}`} referrerPolicy="no-referrer" />
+              ) : (
+                <span
+                  key={c.userId}
+                  className="ed-share-person ed-share-person-initial"
+                  style={{ background: stringToColor(c.email || c.name) }}
+                  title={`${c.name || c.email} — ${c.role}`}
+                >
+                  {(c.name || c.email).slice(0, 1).toUpperCase()}
+                </span>
+              ),
+            )}
+            {collaborators.length > 6 && <span className="ed-share-person ed-share-person-more">+{collaborators.length - 6}</span>}
+          </div>
+        )}
         {collabApi && (
           <>
-            <div className="ed-share-divider">Invite people</div>
+            <div className="ed-share-divider">People with access</div>
             <div className="ed-share-invite-row">
               <input
                 type="email"
@@ -149,12 +168,16 @@ export function ShareDialog({
               <div className="ed-share-collab-list">
                 {collaborators.map((collab) => (
                   <div key={collab.userId} className="ed-share-collab">
-                    <span
-                      className="ed-share-collab-avatar"
-                      style={{ background: stringToColor(collab.email || collab.name) }}
-                    >
-                      {(collab.name || collab.email).slice(0, 1).toUpperCase()}
-                    </span>
+                    {collab.avatarUrl ? (
+                      <img className="ed-share-collab-avatar" src={collab.avatarUrl} alt="" referrerPolicy="no-referrer" />
+                    ) : (
+                      <span
+                        className="ed-share-collab-avatar"
+                        style={{ background: stringToColor(collab.email || collab.name) }}
+                      >
+                        {(collab.name || collab.email).slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
                     <div className="ed-share-collab-info">
                       <div className="ed-share-collab-name">{collab.name || collab.email}</div>
                       <div className="ed-share-collab-email">{collab.email}</div>
