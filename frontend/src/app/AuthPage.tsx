@@ -363,10 +363,10 @@ export default function AuthPage({ mode }: AuthPageProps) {
                 )}
                 {error ? (
                   <p className="lp-auth-error" role="alert">
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                      <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-                      <path d="M8 4.8v3.7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                      <circle cx="8" cy="11.2" r="0.9" fill="currentColor" />
+                    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                      <circle cx="8" cy="8" r="7.2" fill="currentColor" />
+                      <path d="M8 4.6v4.1" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+                      <circle cx="8" cy="11.6" r="1.05" fill="#fff" />
                     </svg>
                     <span>{error}</span>
                   </p>
@@ -431,7 +431,16 @@ export default function AuthPage({ mode }: AuthPageProps) {
                   />
                 ))}
               </div>
-              {error ? <p className="lp-auth-error">{error}</p> : null}
+              {error ? (
+                <p className="lp-auth-error" role="alert">
+                  <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                    <circle cx="8" cy="8" r="7.2" fill="currentColor" />
+                    <path d="M8 4.6v4.1" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+                    <circle cx="8" cy="11.6" r="1.05" fill="#fff" />
+                  </svg>
+                  <span>{error}</span>
+                </p>
+              ) : null}
               <button className="lp-auth-submit" type="submit" disabled={busy}>
                 {busy
                   ? "Verifying…"

@@ -32,7 +32,13 @@ func main() {
 	}
 	defer store.Close()
 
-	mailer := mail.NewSMTP(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.MailFrom)
+	var mailer mail.Mailer
+	if cfg.Env == "development" {
+		log.Print("development mode: outbound mail is logged, not sent")
+		mailer = mail.NewLog()
+	} else {
+		mailer = mail.NewSMTP(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.MailFrom)
+	}
 	issuer := token.NewJWT(cfg.JWTSecret, cfg.JWTTTL)
 	auth := service.NewAuthService(cfg, store, store, store, mailer, issuer)
 

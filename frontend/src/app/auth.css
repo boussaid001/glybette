@@ -566,28 +566,25 @@ a.lp-auth-sso-btn {
 }
 .lp-auth-error {
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
+  align-items: center;
+  gap: 8px;
   margin: 14px 0 0;
-  padding: 11px 14px;
-  border-radius: 10px;
-  background: rgba(224, 70, 44, 0.07);
-  border: 1px solid rgba(224, 70, 44, 0.16);
-  border-left: 3px solid rgba(224, 70, 44, 0.55);
-  color: #a83a26;
+  color: #d14424;
   font-size: 12.5px;
-  font-weight: 550;
-  line-height: 1.45;
-  animation: lp-auth-err-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  line-height: 1.4;
+  animation: lp-auth-err-in 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
-.lp-auth-error svg {
-  flex-shrink: 0;
-  margin-top: 1.5px;
-  opacity: 0.85;
-}
+.lp-auth-error svg { flex-shrink: 0; }
+.lp-auth-error span::first-letter { text-transform: uppercase; }
 @keyframes lp-auth-err-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
+  0% { opacity: 0; transform: translateX(0); }
+  20% { opacity: 1; transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  65% { transform: translateX(-2.5px); }
+  82% { transform: translateX(1.2px); }
+  100% { opacity: 1; transform: translateX(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .lp-auth-error { animation: none; }
