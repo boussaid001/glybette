@@ -1273,6 +1273,11 @@
   box-shadow: 0 24px 70px rgba(60, 50, 30, 0.22), 0 2px 8px rgba(60, 50, 30, 0.08);
 }
 .ap-root[data-theme="light"] .cd-search { background: #fff; }
+.ap-root[data-theme="light"] .cd-search:focus-within {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.13);
+}
+.ap-root[data-theme="light"] .cd-search:focus-within svg { color: #8b5cf6; }
 .ap-root[data-theme="light"] .cd-overlay { background: rgba(60, 50, 40, 0.32); }
 @keyframes cd-pop { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 @media (prefers-reduced-motion: reduce) {
