@@ -82,6 +82,16 @@ function Shell<E extends Element>({
       listening={!element.locked}
       onClick={(e) => onSelect(e.evt.shiftKey)}
       onTap={() => onSelect(false)}
+      onMouseEnter={(e) => {
+        if (draggable && !element.locked) {
+          const container = e.target.getStage()?.container();
+          if (container) container.style.cursor = "move";
+        }
+      }}
+      onMouseLeave={(e) => {
+        const container = e.target.getStage()?.container();
+        if (container) container.style.cursor = "";
+      }}
       {...dbl}
       onDragStart={onDragStart}
       onDragMove={(e) => onDragMove(e.target)}
@@ -171,7 +181,7 @@ export function TextNode(props: NodeProps<TextElement>) {
     effectProps.strokeWidth = Math.max(1, element.fontSize / 30);
   }
   return (
-    <Shell {...props} finishTransform={makeTextFinisher(element)}>
+    <Shell {...props} hitPlate finishTransform={makeTextFinisher(element)}>
       {element.effect?.type === "background" && (
         <Rect width={element.width} height={element.height} fill={element.effect.color ?? "#d7ff3f"} cornerRadius={10} />
       )}

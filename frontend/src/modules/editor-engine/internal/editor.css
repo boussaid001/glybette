@@ -643,8 +643,8 @@
   left: 50%;
   transform: translateX(-50%);
   min-width: 170px;
-  background: #232329;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 5px;
   z-index: 60;
@@ -685,9 +685,9 @@
   width: 100%;
   min-width: 0;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  color: #f4f4f6;
+  color: var(--text);
   font-size: 12px;
   padding: 4px 6px;
 }
@@ -698,8 +698,8 @@
   position: absolute;
   z-index: 70;
   min-width: 190px;
-  background: #232329;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 11px;
   padding: 5px;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
@@ -742,8 +742,8 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 70;
-  background: #232329;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
@@ -789,9 +789,9 @@
   flex: 1;
   min-width: 0;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: 7px;
-  color: #f4f4f6;
+  color: var(--text);
   font-size: 12px;
   font-family: ui-monospace, monospace;
   padding: 5px 8px;
@@ -857,8 +857,8 @@
   bottom: calc(100% + 8px);
   right: 0;
   min-width: 130px;
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 5px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -916,7 +916,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #242424;
+  background: var(--bg-card);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
   padding: 8px 12px;
@@ -963,8 +963,8 @@
   width: min(480px, 92vw);
   max-height: 80vh;
   overflow: auto;
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   animation: ed-pop 180ms cubic-bezier(0.2, 1.2, 0.4, 1);
@@ -1017,8 +1017,8 @@
 /* Share dialog */
 .ed-share {
   width: min(460px, 92vw);
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   padding-bottom: 18px;
@@ -1088,8 +1088,8 @@
   top: calc(100% + 6px);
   left: 0;
   min-width: 230px;
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 6px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
@@ -1384,8 +1384,8 @@
   max-height: 380px;
   display: flex;
   flex-direction: column;
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
   z-index: 80;
@@ -1488,7 +1488,7 @@
   align-items: center;
   gap: 8px;
   padding: 7px 12px;
-  background: #242424;
+  background: var(--bg-card);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 9px;
   color: rgba(255, 255, 255, 0.85);
@@ -1510,8 +1510,8 @@
   top: calc(100% + 8px);
   left: 0;
   width: 240px;
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
@@ -1640,8 +1640,8 @@
 /* crop dialog */
 .ed-crop {
   width: min(720px, 94vw);
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   animation: ed-pop 180ms cubic-bezier(0.2, 1.2, 0.4, 1);
@@ -1715,7 +1715,7 @@
   width: 100%;
   padding: 8px 11px;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--line);
   border-radius: 8px;
   color: #fff;
   font-size: 12.5px;
@@ -1755,7 +1755,7 @@
   gap: 7px;
   padding: 8px 12px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
   border-radius: 9px;
   color: rgba(255, 255, 255, 0.85);
   font-size: 12px;
@@ -1927,8 +1927,8 @@
 }
 .ed-timingmenu {
   width: 190px;
-  background: #242424;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 8px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
@@ -2708,3 +2708,17 @@
 img.ed-share-collab-avatar { object-fit: cover; }
 
 .ed-peer-avatar-img { object-fit: cover; padding: 0; }
+
+/* light theme: soften the heavy dark-mode shadows + menu text on white */
+.ed-root[data-theme="light"] .ed-share,
+.ed-root[data-theme="light"] .ed-exportmenu,
+.ed-root[data-theme="light"] .ed-contextmenu,
+.ed-root[data-theme="light"] .ed-bgmenu,
+.ed-root[data-theme="light"] .ed-opacitymenu,
+.ed-root[data-theme="light"] .ed-posmenu,
+.ed-root[data-theme="light"] .ed-colormenu,
+.ed-root[data-theme="light"] .ed-fontmenu,
+.ed-root[data-theme="light"] .ed-effectsmenu,
+.ed-root[data-theme="light"] .ed-animatemenu {
+  box-shadow: 0 18px 48px rgba(23, 24, 29, 0.18);
+}
