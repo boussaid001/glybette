@@ -1393,7 +1393,7 @@
   cursor: pointer;
 }
 .ed-fontmenu-item:hover { background: var(--hover); }
-.ed-fontmenu-item.is-current { background: rgba(195, 242, 106, 0.12); color: #c3f26a; }
+.ed-fontmenu-item.is-current { background: color-mix(in srgb, var(--violet) 10%, transparent); color: var(--violet); font-weight: 600; }
 .ed-fontmenu-empty {
   padding: 18px 10px;
   text-align: center;
@@ -1894,7 +1894,7 @@
 .ed-timingwrap {
   position: absolute;
   top: 4px;
-  right: 4px;
+  left: 4px;
   z-index: 5;
 }
 .ed-thumb { position: relative; }
@@ -1949,7 +1949,7 @@
   cursor: pointer;
 }
 .ed-timingmenu > button:hover { background: var(--hover); }
-.ed-timingmenu > button.is-current { color: #c3f26a; }
+.ed-timingmenu > button.is-current { color: var(--violet); font-weight: 600; }
 .ed-timingmenu hr {
   border: 0;
   border-top: 1px solid var(--line);

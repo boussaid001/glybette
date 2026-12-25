@@ -97,7 +97,7 @@ export function PageTimingMenu({ page }: { page: SlidePage }) {
             <em>{(dwell / 1000).toFixed(1)}s</em>
           </label>
         </div>,
-        document.body,
+        document.querySelector(".ed-root") ?? document.body,
       )}
     </div>
   );
