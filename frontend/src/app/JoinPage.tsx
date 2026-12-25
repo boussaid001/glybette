@@ -1,3 +1,5 @@
+import { BootLoader } from "./BootLoader";
+import { getTheme } from "./theme";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { acceptInvite, meOrRefresh } from "./api";
@@ -47,19 +49,17 @@ export default function JoinPage() {
   }, [token, navigate]);
 
   return (
-    <div className="ed-boot" role="status">
+    <>
       {state === "error" ? (
-        <div className="ed-boot-error">
-          <p>{message}</p>
-          <Link to="/dashboard">Back to dashboard</Link>
+        <div className="boot-loader" data-theme={getTheme()} role="alert">
+          <div className="boot-loader-error">
+            <p>{message}</p>
+            <Link to="/dashboard" className="boot-loader-link">Back to dashboard</Link>
+          </div>
         </div>
       ) : (
-        <>
-          <img src="/brand/glybette-app-icon.png" alt="" width="46" height="46" />
-          <span className="ed-boot-ring" aria-hidden="true" />
-          <p>Joining the design…</p>
-        </>
+        <BootLoader message="Joining the design…" />
       )}
-    </div>
+    </>
   );
 }

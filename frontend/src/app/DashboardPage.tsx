@@ -1,3 +1,5 @@
+import { getTheme, setTheme as setThemeStored } from "./theme";
+import { BootLoader } from "./BootLoader";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createDocument, listDocuments, listSharedWithMe, logout, meOrRefresh, refresh, type DocumentMeta, type SessionUser } from "./api";
@@ -226,17 +228,12 @@ export default function DashboardPage() {
     return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   });
   const [moreOpen, setMoreOpen] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    const saved = localStorage.getItem("glybette-theme");
-    if (saved === "dark" || saved === "light") return saved;
-    return window.matchMedia("(prefers-color-scheme: light)").matches
-      ? "light"
-      : "dark";
-  });
+  const [theme, setThemeState] = useState<"dark" | "light">(getTheme);
+  const setTheme = setThemeState;
   const toggleTheme = () =>
     setTheme((t) => {
       const next = t === "dark" ? "light" : "dark";
-      localStorage.setItem("glybette-theme", next);
+      setThemeStored(next);
       return next;
     });
   const moreRef = useRef<HTMLDivElement>(null);
@@ -336,15 +333,7 @@ export default function DashboardPage() {
 
   if (!checked) {
     return (
-      <div className="ap-root ap-loading" data-theme={theme} role="status" aria-label="Checking session">
-        <div className="ap-loader">
-          <span className="ap-loader-ring" aria-hidden="true">
-            <img src="/brand/glybette-app-icon.png" alt="" width={44} height={44} />
-          </span>
-          <b>Glybette</b>
-          <em>Preparing your canvas…</em>
-        </div>
-      </div>
+<BootLoader />
     );
   }
   if (!user) return null;

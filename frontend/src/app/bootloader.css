@@ -1,0 +1,75 @@
+/* ---------- shared boot loader (themed) ---------- */
+.boot-loader {
+  --boot-bg: #f4f3ee;
+  --boot-ink: #17181d;
+  --boot-muted: rgba(23, 24, 29, 0.55);
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  background: var(--boot-bg);
+  color: var(--boot-ink);
+  font-family: "Inter", system-ui, sans-serif;
+}
+.boot-loader[data-theme="dark"] {
+  --boot-bg: #0e0e12;
+  --boot-ink: #f4f4f6;
+  --boot-muted: rgba(244, 244, 246, 0.6);
+}
+.boot-loader b {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.boot-loader em {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--boot-muted);
+}
+.boot-loader-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+}
+.boot-loader-ring img {
+  border-radius: 14px;
+  animation: boot-loader-breathe 1.6s ease-in-out infinite;
+}
+.boot-loader-ring::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 20px;
+  border: 2.5px solid transparent;
+  border-top-color: #a3c400;
+  border-right-color: #a3c400;
+  animation: boot-loader-spin 0.9s linear infinite;
+}
+@keyframes boot-loader-spin { to { transform: rotate(360deg); } }
+@keyframes boot-loader-breathe { 50% { transform: scale(1.06); } }
+.boot-loader-error { display: grid; justify-items: center; gap: 14px; font-size: 14px; }
+.boot-loader-error button {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 9px;
+  background: #a3c400;
+  color: #171821;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.boot-loader-link {
+  color: var(--boot-ink);
+  font-weight: 600;
+  text-decoration: none;
+  padding: 9px 18px;
+  border-radius: 9px;
+  background: #a3c400;
+  color: #171821;
+}

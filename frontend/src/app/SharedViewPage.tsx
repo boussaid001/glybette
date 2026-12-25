@@ -1,3 +1,5 @@
+import { BootLoader } from "./BootLoader";
+import { getTheme } from "./theme";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { parsePayload } from "@core/document";
@@ -39,8 +41,8 @@ export default function SharedViewPage() {
 
   if (error || !token) {
     return (
-      <div className="ed-boot" role="alert">
-        <div className="ed-boot-error">
+      <div className="boot-loader" data-theme={getTheme()} role="alert">
+        <div className="boot-loader-error">
           <p>This link is not available — it may have been turned off by the owner.</p>
         </div>
       </div>
@@ -48,11 +50,7 @@ export default function SharedViewPage() {
   }
   if (!doc) {
     return (
-      <div className="ed-boot" role="status">
-        <img src="/brand/glybette-app-icon.png" alt="" width="46" height="46" />
-        <span className="ed-boot-ring" aria-hidden="true" />
-        <p>Opening shared design…</p>
-      </div>
+<BootLoader message="Opening shared design…" />
     );
   }
   return <PublicPlayer doc={doc} />;

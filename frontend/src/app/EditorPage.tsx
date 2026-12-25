@@ -1,3 +1,5 @@
+import { BootLoader } from "./BootLoader";
+import { getTheme } from "./theme";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { EditorWorkspace, useDocumentStore } from "@modules/editor-engine";
@@ -58,22 +60,20 @@ export default function EditorPage() {
 
   if (state !== "ready") {
     return (
-      <div className="ed-boot" role="status">
+      <>
         {state === "error" ? (
-          <div className="ed-boot-error">
-            <p>This design could not be opened.</p>
-            <button type="button" onClick={() => navigate("/dashboard")}>
-              Back to dashboard
-            </button>
+          <div className="boot-loader" data-theme={getTheme()} role="alert">
+            <div className="boot-loader-error">
+              <p>This design could not be opened.</p>
+              <button type="button" onClick={() => navigate("/dashboard")}>
+                Back to dashboard
+              </button>
+            </div>
           </div>
         ) : (
-          <>
-            <img src="/brand/glybette-app-icon.png" alt="" width="46" height="46" />
-            <span className="ed-boot-ring" aria-hidden="true" />
-            <p>Opening your canvas…</p>
-          </>
+          <BootLoader message="Opening your canvas…" />
         )}
-      </div>
+      </>
     );
   }
 

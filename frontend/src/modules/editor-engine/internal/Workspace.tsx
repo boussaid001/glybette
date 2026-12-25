@@ -127,7 +127,7 @@ export function EditorWorkspace({
   }, [selectedForPresence]);
 
   const [theme] = useState<"dark" | "light">(() =>
-    localStorage.getItem("glybette-theme") === "light" ? "light" : "dark",
+    (localStorage.getItem("glybette-theme") ?? "light") === "dark" ? "dark" : "light",
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [presenting, setPresenting] = useState(false);
