@@ -16,6 +16,7 @@ import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
 import { ColorSwatches } from "./ColorControl";
 import { FontPicker } from "./FontPicker";
+import { AnimationMenu } from "./AnimationMenu";
 
 /**
  * The contextual pill floating above the current selection. Single-element
@@ -29,6 +30,15 @@ export function FloatingToolbar() {
   const mutate = useDocumentStore((s) => s.mutate);
   const select = useDocumentStore((s) => s.select);
   const camera = useCameraStore((s) => s.camera);
+  const pillRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const node = pillRef.current;
+    if (!node) return;
+    const ro = new ResizeObserver(() => setWidth(node.offsetWidth));
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, []);
 
   if (!doc || !activePageId || selectedIds.length === 0) return null;
   const page = doc.pages.find((p) => p.id === activePageId);
@@ -45,12 +55,16 @@ export function FloatingToolbar() {
   const top = Math.min(...els.map((e) => e.y));
   const sx = (left - camera.centerX) * camera.zoom + camera.viewportWidth / 2;
   const sy = (top - camera.centerY) * camera.zoom + camera.viewportHeight / 2;
-  // the toolbar is wide with font+text controls — keep it fully on screen
-  const centerX = Math.min(
-    Math.max(sx + ((right - left) * camera.zoom) / 2, 340),
-    camera.viewportWidth - 340,
-  );
   const topPx = Math.max(8, sy - 56);
+
+  // anchor first, then clamp by the measured width once it exists — the pill
+  // changes size constantly (type-specific controls), so no magic numbers
+  const rawX = sx + ((right - left) * camera.zoom) / 2;
+  const half = width / 2 + 10;
+  const centerX =
+    width === 0
+      ? rawX
+      : Math.min(Math.max(rawX, half), Math.max(half, camera.viewportWidth - half));
 
   const patch = (p: Partial<Element>) =>
     mutate((d) => updateElements(d, activePageId, selectedIds, p));
@@ -70,7 +84,7 @@ export function FloatingToolbar() {
   };
 
   return (
-    <div className="ed-toolbar" style={{ left: centerX, top: topPx }} role="toolbar" aria-label="Element tools">
+    <div ref={pillRef} className="ed-toolbar" style={{ left: centerX, top: topPx }} role="toolbar" aria-label="Element tools">
       {primary.type === "text" && !multi && <TextControls el={primary} patch={patch} />}
       {primary.type === "shape" && !multi && (
         <>
@@ -115,6 +129,7 @@ export function FloatingToolbar() {
       )}
 
       {/* opacity + position + flip popovers — single selection only */}
+      {!multi && <AnimationMenu el={primary} patch={patch} />}
       {!multi && <OpacityControl el={primary} patch={patch} />}
       {!multi && (primary.type === "shape" || primary.type === "image") && (
         <>

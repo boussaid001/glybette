@@ -337,7 +337,11 @@
   background: color-mix(in srgb, var(--bg-card) 94%, transparent);
   backdrop-filter: blur(18px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  animation: ed-pop 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: ed-pop-center 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes ed-pop-center {
+  from { opacity: 0; transform: translateX(-50%) translateY(-5px) scale(0.98); }
+  to { opacity: 1; transform: translateX(-50%); }
 }
 .ed-tbtn {
   display: grid;
@@ -1758,3 +1762,199 @@
   outline: none;
 }
 .ed-qrrow input:focus { border-color: rgba(195, 242, 106, 0.5); }
+
+/* ---- Phase F: motion ---- */
+
+/* transitions — the incoming slide animates over the outgoing one */
+.ed-present-stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+}
+.ed-present-slide {
+  grid-area: 1 / 1;
+}
+.ed-present-outgoing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.ed-trans-none { animation: none; }
+.ed-trans-fade { animation: ed-trans-fade var(--trans-ms, 600ms) ease both; }
+.ed-trans-slide { animation: ed-trans-slide var(--trans-ms, 600ms) cubic-bezier(0.25, 1, 0.4, 1) both; }
+.ed-trans-zoom { animation: ed-trans-zoom var(--trans-ms, 600ms) cubic-bezier(0.2, 1, 0.35, 1) both; }
+.ed-trans-wipe {
+  animation: ed-trans-wipe var(--trans-ms, 600ms) cubic-bezier(0.25, 1, 0.4, 1) both;
+}
+@keyframes ed-trans-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ed-trans-slide {
+  from { transform: translateX(60vw); }
+  to { transform: none; }
+}
+@keyframes ed-trans-zoom {
+  from { transform: scale(1.35); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes ed-trans-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ed-trans-slide, .ed-trans-zoom, .ed-trans-wipe { animation-name: ed-trans-fade; }
+}
+
+/* presenter overlay — notes + timer + next slide */
+.ed-presenter {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  right: 18px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  pointer-events: none;
+}
+.ed-presenter > * { pointer-events: auto; }
+.ed-presenter-notes {
+  max-width: 420px;
+  background: rgba(20, 20, 20, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 12px 16px;
+  backdrop-filter: blur(8px);
+}
+.ed-presenter-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(255, 255, 255, 0.45);
+}
+.ed-presenter-notes p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: pre-wrap;
+}
+.ed-presenter-side {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+.ed-presenter-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 650;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  padding: 7px 12px;
+  backdrop-filter: blur(8px);
+}
+.ed-presenter-next {
+  background: rgba(20, 20, 20, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 8px;
+  backdrop-filter: blur(8px);
+}
+.ed-presenter-next canvas { border-radius: 5px; display: block; }
+
+/* present UI active states */
+.ed-present-nav button.ed-on {
+  background: rgba(195, 242, 106, 0.18);
+  color: #c3f26a;
+}
+
+/* filmstrip timing gear */
+.ed-timingwrap {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 5;
+}
+.ed-thumb { position: relative; }
+.ed-thumb-gear {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.ed-thumb:hover .ed-thumb-gear { opacity: 1; }
+.ed-thumb-gear.ed-on { opacity: 1; color: #c3f26a; }
+.ed-timingmenu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+}
+.ed-timingmenu {
+  width: 190px;
+  background: #242424;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  z-index: 70;
+  animation: ed-pop 150ms cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.ed-timingmenu-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.4);
+  padding: 2px 6px 5px;
+}
+.ed-timingmenu > button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ed-timingmenu > button:hover { background: rgba(255, 255, 255, 0.08); }
+.ed-timingmenu > button.is-current { color: #c3f26a; }
+.ed-timingmenu hr {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 6px 4px;
+}
+
+/* animation menu in toolbar */
+.ed-animmenu { min-width: 170px; }
+.ed-animmenu .is-current { color: #c3f26a; }
+.ed-animmenu hr {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 6px 4px;
+}
+
+.ed-timingmenu-fixed {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 300;
+}

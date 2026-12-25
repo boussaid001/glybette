@@ -364,6 +364,36 @@ export function setPageNotes(
   return replacePage(doc, pageId, (p) => ({ ...p, notes }));
 }
 
+/** Transition into this page during playback. */
+export function setPageTransition(
+  doc: PresentationDocument,
+  pageId: string,
+  transition: { readonly type: "none" | "fade" | "slide" | "zoom" | "wipe"; readonly durationMs: number } | undefined,
+): PresentationDocument {
+  return replacePage(doc, pageId, (p) => {
+    if (!transition) {
+      const { transition: _dropped, ...rest } = p;
+      return rest;
+    }
+    return { ...p, transition };
+  });
+}
+
+/** Autoplay dwell time for this page. */
+export function setPageDuration(
+  doc: PresentationDocument,
+  pageId: string,
+  durationMs: number | undefined,
+): PresentationDocument {
+  return replacePage(doc, pageId, (p) => {
+    if (durationMs === undefined) {
+      const { durationMs: _dropped, ...rest } = p;
+      return rest;
+    }
+    return { ...p, durationMs };
+  });
+}
+
 export function movePage(
   doc: PresentationDocument,
   pageId: string,

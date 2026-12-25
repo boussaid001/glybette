@@ -1,6 +1,7 @@
 import { addPage, duplicatePage, removePage } from "@core/document";
 import { useDocumentStore } from "./documentStore";
 import { PagePreview } from "./PagePreview";
+import { PageTimingMenu } from "./PageTimingMenu";
 
 const THUMB_W = 118;
 
@@ -58,6 +59,7 @@ export function Filmstrip() {
               <PagePreview page={page} width={THUMB_W} docWidth={doc.width} docHeight={doc.height} />
             </button>
             <span className="ed-thumb-num">{i + 1}</span>
+            <PageTimingMenu page={page} />
             <span className="ed-thumb-actions">
               <button type="button" onClick={() => duplicate(page.id)} aria-label="Duplicate page" title="Duplicate page">
                 <svg viewBox="0 0 14 14" width="11" height="11"><rect x="4.5" y="4.5" width="8" height="8" rx="1.5" stroke="currentColor" fill="none" strokeWidth="1.3" /><path d="M9.5 4.5v-2a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 2.5v5A1.5 1.5 0 0 0 3 9h1.5" stroke="currentColor" fill="none" strokeWidth="1.3" /></svg>
