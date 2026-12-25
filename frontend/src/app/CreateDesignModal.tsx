@@ -189,14 +189,29 @@ function Scene({ id }: { id: SceneId }) {
     ),
     photoedit: (
       <>
-        <rect x="20" y="12" width="120" height="72" rx="8" fill="#18181b" />
-        <image href={pic(1038)} x="20" y="12" width="120" height="72" preserveAspectRatio="xMidYMid slice" clipPath="inset(0 round 8px)" />
-        <rect x="20" y="88" width="120" height="20" rx="6" fill="#27272a" />
-        <circle cx="40" cy="98" r="4" fill="#a1a1aa" />
-        <rect x="52" y="96.6" width="30" height="2.8" rx="1.4" fill="#52525b" />
-        <circle cx="72" cy="98" r="3.6" fill="#a3c400" />
-        <rect x="90" y="96.6" width="30" height="2.8" rx="1.4" fill="#52525b" />
-        <circle cx="104" cy="98" r="3.6" fill="#e4e4e7" />
+        <defs>
+          <linearGradient id="pe-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7dd3fc" />
+            <stop offset="100%" stopColor="#fde68a" />
+          </linearGradient>
+          <clipPath id="pe-clip"><rect x="20" y="10" width="120" height="76" rx="8" /></clipPath>
+          <clipPath id="pe-left"><rect x="20" y="10" width="60" height="76" /></clipPath>
+        </defs>
+        <rect x="20" y="10" width="120" height="76" rx="8" fill="url(#pe-sky)" />
+        <g clipPath="url(#pe-clip)">
+          <circle cx="112" cy="30" r="11" fill="#fbbf24" />
+          <path d="M20 62l26-26 18 18 14-14 42 42v4H20Z" fill="#14b8a6" />
+          <path d="M20 70l22-20 16 16 12-12 50 44v8H20Z" fill="#0d9488" opacity=".8" />
+          <rect x="20" y="10" width="60" height="76" fill="#3f3f46" opacity=".72" clipPath="url(#pe-left)" />
+        </g>
+        <path d="M80 10v76" stroke="#fff" strokeWidth="2.4" />
+        <circle cx="80" cy="48" r="9.5" fill="#fff" />
+        <path d="m76.5 48-2.5-2.5M76.5 48l-2.5 2.5M83.5 48l2.5-2.5M83.5 48l2.5 2.5" stroke="#334155" strokeWidth="1.4" strokeLinecap="round" />
+        <rect x="42" y="92" width="76" height="16" rx="8" fill="#fff" opacity=".95" />
+        <rect x="48" y="98.6" width="26" height="2.8" rx="1.4" fill="#d4d4d8" />
+        <circle cx="62" cy="100" r="3.4" fill="#0ea5e9" />
+        <rect x="82" y="98.6" width="26" height="2.8" rx="1.4" fill="#d4d4d8" />
+        <circle cx="98" cy="100" r="3.4" fill="#f59e0b" />
       </>
     ),
     custom: (
