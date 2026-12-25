@@ -163,6 +163,7 @@
   flex: 1;
   display: flex;
   min-height: 0;
+  position: relative;
 }
 .ed-side { display: flex; flex-shrink: 0; }
 
@@ -587,4 +588,25 @@
   font: inherit;
   font-weight: 650;
   cursor: pointer;
+}
+
+/* ---------- small screens: panel overlays instead of squeezing ---------- */
+@media (max-width: 760px) {
+  .ed-panel {
+    position: absolute;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    left: 72px;
+    width: min(300px, calc(100vw - 72px));
+    border-right: 1px solid var(--line);
+    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.5);
+  }
+  .ed-topbar-center .ed-iconbtn[aria-label="Zoom in"],
+  .ed-topbar-center .ed-iconbtn[aria-label="Zoom out"],
+  .ed-topbar-center .ed-zoompct {
+    display: none;
+  }
+  .ed-title { max-width: 110px; }
+  .ed-btn-ghost { padding: 7px 10px; font-size: 12px; }
 }
