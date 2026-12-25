@@ -25,6 +25,25 @@ const (
 
 type DocumentService struct {
 	docs repository.DocumentRepository
+	// AccessOf, when set, resolves non-owner collaboration access:
+	// "editor", "viewer", or "" for none. Owner is implicit full control.
+	AccessOf func(ctx context.Context, docID, userID string) string
+}
+
+// readAccess reports whether userID may read the document at all.
+func (s *DocumentService) readAccess(ctx context.Context, d *domain.Document, userID string) bool {
+	if d.OwnerID == userID {
+		return true
+	}
+	return s.AccessOf != nil && s.AccessOf(ctx, d.ID, userID) != ""
+}
+
+// writeAccess reports whether userID may mutate the document.
+func (s *DocumentService) writeAccess(ctx context.Context, d *domain.Document, userID string) bool {
+	if d.OwnerID == userID {
+		return true
+	}
+	return s.AccessOf != nil && s.AccessOf(ctx, d.ID, userID) == "editor"
 }
 
 func NewDocumentService(docs repository.DocumentRepository) *DocumentService {
@@ -63,11 +82,11 @@ func (s *DocumentService) Create(ctx context.Context, ownerID, title, docType st
 	return d, nil
 }
 
-// Get returns a document only when the caller owns it — other people's ids
-// are indistinguishable from missing ones.
+// Get returns a document the caller may read — owner or collaborator.
+// Inaccessible ids are indistinguishable from missing ones.
 func (s *DocumentService) Get(ctx context.Context, ownerID, id string) (*domain.Document, error) {
 	d, err := s.docs.DocumentByID(ctx, id)
-	if err != nil || d.OwnerID != ownerID {
+	if err != nil || !s.readAccess(ctx, d, ownerID) {
 		return nil, ErrDocumentNotFound
 	}
 	return d, nil
@@ -83,9 +102,9 @@ func (s *DocumentService) List(ctx context.Context, ownerID string, limit, offse
 
 // Update overwrites title + payload for an owned document.
 func (s *DocumentService) Update(ctx context.Context, ownerID, id, title, data string) (*domain.Document, error) {
-	d, err := s.Get(ctx, ownerID, id)
-	if err != nil {
-		return nil, err
+	d, err := s.docs.DocumentByID(ctx, id)
+	if err != nil || !s.writeAccess(ctx, d, ownerID) {
+		return nil, ErrDocumentNotFound
 	}
 	if err := validatePayload(title, data); err != nil {
 		return nil, err

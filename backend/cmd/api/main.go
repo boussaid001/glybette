@@ -49,6 +49,25 @@ func main() {
 	if err != nil {
 		log.Fatalf("uploads: %v", err)
 	}
+	collabs := service.NewCollabService(store, store, store)
+	// Document access now honors collaborator roles, not just ownership.
+	docs.AccessOf = func(ctx context.Context, docID, userID string) string {
+		access, err := collabs.Access(ctx, docID, userID)
+		if err != nil || access == "owner" {
+			return ""
+		}
+		return access
+	}
+	userNameOf := func(userID string) string {
+		u, err := store.ByID(context.Background(), userID)
+		if err != nil || u == nil {
+			return ""
+		}
+		if u.Name != "" {
+			return u.Name
+		}
+		return u.Email
+	}
 
 	// Seed the credential admin from env before serving traffic.
 	if err := auth.SeedAdmin(context.Background()); err != nil {
@@ -57,7 +76,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           transporthttp.NewRouter(cfg, auth, docs, uploads, brandKits, versions, comments, issuer),
+		Handler:           transporthttp.NewRouter(cfg, auth, docs, uploads, brandKits, versions, comments, collabs, userNameOf, issuer),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		// Must outlive the slowest handler — SMTP send deadlines total ~35s.

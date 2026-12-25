@@ -65,6 +65,18 @@ type CommentRepository interface {
 	CommentByID(ctx context.Context, id string) (*domain.Comment, error)
 }
 
+// CollabRepository is the persistence port for collaborators and invites.
+type CollabRepository interface {
+	AddCollaborator(ctx context.Context, c *domain.Collaborator) error
+	RemoveCollaborator(ctx context.Context, documentID, userID string) error
+	CollaboratorsByDocument(ctx context.Context, documentID string) ([]domain.Collaborator, error)
+	CollaboratorRole(ctx context.Context, documentID, userID string) (string, error)
+	DocumentsSharedWithUser(ctx context.Context, userID string) ([]domain.Document, error)
+	CreateInvite(ctx context.Context, i *domain.Invite) error
+	InviteByToken(ctx context.Context, token string) (*domain.Invite, error)
+	DeleteInvite(ctx context.Context, token string) error
+}
+
 // BrandKitRepository is the persistence port for per-user brand kits.
 type BrandKitRepository interface {
 	BrandKitByUser(ctx context.Context, userID string) (*domain.BrandKit, error)

@@ -13,7 +13,7 @@ import (
 	mw "glybette.com/backend/internal/transport/http/middleware"
 )
 
-func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, brandKits *service.BrandKitService, versions *service.VersionService, comments *service.CommentService, issuer token.Issuer) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, uploads *service.UploadService, brandKits *service.BrandKitService, versions *service.VersionService, comments *service.CommentService, collabs *service.CollabService, userNameOf func(string) string, issuer token.Issuer) *gin.Engine {
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -28,6 +28,15 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 	bh := handlers.NewBrandKitHandler(brandKits)
 	vh := handlers.NewVersionHandler(versions, docs)
 	ch := handlers.NewCommentHandler(comments)
+	co := handlers.NewCollabHandler(collabs)
+	hub := handlers.NewCollabHub()
+	parseAccess := func(raw string) (string, error) {
+		claims, err := issuer.Parse(raw)
+		if err != nil {
+			return "", err
+		}
+		return claims.UserID, nil
+	}
 
 	api := r.Group("/api/v1")
 	{
@@ -82,10 +91,19 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			authed.DELETE("/documents/:id/comments/:commentId", ch.Delete)
 			authed.GET("/brand-kit", bh.Get)
 			authed.PUT("/brand-kit", bh.Put)
+			authed.GET("/documents/shared-with-me", co.SharedWithMe)
+			authed.GET("/documents/:id/collaborators", co.List)
+			authed.DELETE("/documents/:id/collaborators/:userId", co.Remove)
+			authed.POST("/documents/:id/invites", co.CreateInvite)
+			authed.POST("/invites/:token/accept", co.AcceptInvite)
 			authed.POST("/uploads", uh.Upload)
 			authed.GET("/uploads", uh.List)
 			authed.DELETE("/uploads/:id", uh.Delete)
 		}
+
+		// Websocket collab relay — JWT arrives as a query param because
+		// browsers can't set headers on the upgrade request.
+		api.GET("/ws/documents/:id", handlers.WsHandler(hub, collabs, parseAccess, userNameOf))
 	}
 	return r
 }

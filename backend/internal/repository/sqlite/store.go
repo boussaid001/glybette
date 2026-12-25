@@ -120,6 +120,24 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 CREATE INDEX IF NOT EXISTS idx_comments_doc ON comments(document_id, resolved, created_at);
 
+CREATE TABLE IF NOT EXISTS collaborators (
+  document_id TEXT NOT NULL REFERENCES documents(id),
+  user_id     TEXT NOT NULL REFERENCES users(id),
+  role        TEXT NOT NULL DEFAULT 'viewer',
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (document_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_collab_user ON collaborators(user_id);
+
+CREATE TABLE IF NOT EXISTS invites (
+  token       TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL REFERENCES documents(id),
+  role        TEXT NOT NULL DEFAULT 'viewer',
+  email       TEXT NOT NULL DEFAULT '',
+  created_by  TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS brand_kits (
   user_id      TEXT PRIMARY KEY REFERENCES users(id),
   colors       TEXT NOT NULL DEFAULT '[]',
@@ -689,4 +707,116 @@ func (s *Store) DeleteComment(ctx context.Context, id string) error {
 		return repository.ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) AddCollaborator(ctx context.Context, c *domain.Collaborator) error {
+	now := time.Now().UTC().Format(rfc)
+	c.CreatedAt, _ = time.Parse(rfc, now)
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO collaborators (document_id,user_id,role,created_at) VALUES (?,?,?,?)
+ON CONFLICT(document_id,user_id) DO UPDATE SET role = excluded.role`,
+		c.DocumentID, c.UserID, c.Role, now)
+	return err
+}
+
+func (s *Store) RemoveCollaborator(ctx context.Context, documentID, userID string) error {
+	_, err := s.db.ExecContext(ctx,
+		`DELETE FROM collaborators WHERE document_id = ? AND user_id = ?`, documentID, userID)
+	return err
+}
+
+func scanCollaborator(row interface{ Scan(...any) error }) (*domain.Collaborator, error) {
+	var c domain.Collaborator
+	var created string
+	err := row.Scan(&c.DocumentID, &c.UserID, &c.Role, &c.UserEmail, &c.UserName, &created)
+	if err != nil {
+		return nil, err
+	}
+	c.CreatedAt, _ = time.Parse(rfc, created)
+	return &c, nil
+}
+
+const collabCols = `c.document_id,c.user_id,c.role,COALESCE(u.email,''),COALESCE(u.name,''),c.created_at`
+
+func (s *Store) CollaboratorsByDocument(ctx context.Context, documentID string) ([]domain.Collaborator, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+collabCols+` FROM collaborators c LEFT JOIN users u ON u.id = c.user_id
+		 WHERE c.document_id = ? ORDER BY c.created_at ASC`, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Collaborator
+	for rows.Next() {
+		c, err := scanCollaborator(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *c)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CollaboratorRole(ctx context.Context, documentID, userID string) (string, error) {
+	var role string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT role FROM collaborators WHERE document_id = ? AND user_id = ?`, documentID, userID).Scan(&role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", repository.ErrNotFound
+	}
+	return role, err
+}
+
+func (s *Store) DocumentsSharedWithUser(ctx context.Context, userID string) ([]domain.Document, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT d.id,d.owner_id,d.title,d.type,d.width,d.height,d.data,d.share_token,d.created_at,d.updated_at
+		 FROM documents d JOIN collaborators c ON c.document_id = d.id
+		 WHERE c.user_id = ? ORDER BY d.updated_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Document
+	for rows.Next() {
+		var d domain.Document
+		var created, updated string
+		if err := rows.Scan(&d.ID, &d.OwnerID, &d.Title, &d.Type,
+			&d.Width, &d.Height, &d.Data, &d.ShareToken, &created, &updated); err != nil {
+			return nil, err
+		}
+		d.CreatedAt, _ = time.Parse(rfc, created)
+		d.UpdatedAt, _ = time.Parse(rfc, updated)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) CreateInvite(ctx context.Context, i *domain.Invite) error {
+	now := time.Now().UTC().Format(rfc)
+	i.CreatedAt, _ = time.Parse(rfc, now)
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO invites (token,document_id,role,email,created_by,created_at) VALUES (?,?,?,?,?,?)`,
+		i.Token, i.DocumentID, i.Role, i.Email, i.CreatedBy, now)
+	return err
+}
+
+func (s *Store) InviteByToken(ctx context.Context, token string) (*domain.Invite, error) {
+	var i domain.Invite
+	var created string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT token,document_id,role,email,created_by,created_at FROM invites WHERE token = ?`, token).
+		Scan(&i.Token, &i.DocumentID, &i.Role, &i.Email, &i.CreatedBy, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	i.CreatedAt, _ = time.Parse(rfc, created)
+	return &i, nil
+}
+
+func (s *Store) DeleteInvite(ctx context.Context, token string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM invites WHERE token = ?`, token)
+	return err
 }
