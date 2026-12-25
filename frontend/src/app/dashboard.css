@@ -1259,8 +1259,8 @@
 .cd-modal {
   display: flex;
   flex-direction: column;
-  width: min(1080px, 100%);
-  height: min(700px, 92dvh);
+  width: min(1240px, 100%);
+  height: min(760px, 94dvh);
   border-radius: var(--r-l);
   border: 1px solid var(--line);
   background: var(--bg-card);
@@ -1288,13 +1288,13 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 22px 24px 16px;
+  padding: 24px 28px 18px;
   border-bottom: 1px solid var(--line);
 }
 .cd-head h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -1317,9 +1317,9 @@
 .cd-search {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 48px;
-  padding: 0 16px;
+  gap: 11px;
+  height: 52px;
+  padding: 0 18px;
   border-radius: 13px;
   border: 1.5px solid var(--line);
   background: var(--bg-input);
@@ -1341,7 +1341,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
 }
 .cd-search input::placeholder { color: var(--text-2); }
 .cd-body {
@@ -1350,9 +1350,9 @@
   min-height: 0;
 }
 .cd-cats {
-  width: 188px;
+  width: 218px;
   flex-shrink: 0;
-  padding: 14px 10px;
+  padding: 16px 12px;
   border-right: 1px solid var(--line);
   overflow-y: auto;
   display: flex;
@@ -1362,14 +1362,14 @@
 .cd-cat {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 8px 12px;
+  gap: 13px;
+  padding: 10px 14px;
   border: none;
-  border-radius: 10px;
+  border-radius: 11px;
   background: none;
   color: var(--text-2);
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 550;
   text-align: left;
   cursor: pointer;
@@ -1392,20 +1392,20 @@
 .cd-content {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 24px 24px;
+  padding: 22px 28px 28px;
   scroll-behavior: smooth;
 }
-.cd-section { margin-bottom: 26px; }
+.cd-section { margin-bottom: 30px; }
 .cd-section h3 {
-  margin: 0 0 14px;
-  font-size: 14px;
+  margin: 0 0 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 .cd-rowwrap { position: relative; }
 .cd-row {
   display: flex;
-  gap: 14px;
+  gap: 16px;
   overflow-x: auto;
   scrollbar-width: none;
   padding: 2px;
@@ -1416,13 +1416,13 @@
 .cd-row::-webkit-scrollbar { display: none; }
 .cd-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 16px;
 }
 .cd-card {
   display: flex;
   flex-direction: column;
-  width: 148px;
+  width: 168px;
   flex-shrink: 0;
   border: none;
   background: none;
@@ -1443,7 +1443,7 @@
   border-radius: var(--r-m);
   background: var(--bg-input);
   border: 1px solid var(--line);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .cd-card:hover .cd-card-art {
@@ -1464,8 +1464,8 @@
   object-fit: cover;
   display: block;
 }
-.cd-card-label { font-size: 12.5px; font-weight: 600; }
-.cd-card-size { font-size: 11px; color: var(--text-2); margin-top: 1px; }
+.cd-card-label { font-size: 13px; font-weight: 600; }
+.cd-card-size { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
 .cd-arrow {
   position: absolute;
   right: -6px;

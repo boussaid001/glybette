@@ -238,7 +238,7 @@ function CatGlyph({ icon, hue }: { icon: CatIcon; hue: string }) {
   const id = `c-${icon}`;
   const w = "#fff";
   return (
-    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" className="cd-cat-ico">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="cd-cat-ico">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={hue} />
