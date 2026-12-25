@@ -1,0 +1,140 @@
+package handlers
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"glybette.com/backend/internal/service"
+	mw "glybette.com/backend/internal/transport/http/middleware"
+)
+
+type DocumentHandler struct {
+	svc *service.DocumentService
+}
+
+func NewDocumentHandler(svc *service.DocumentService) *DocumentHandler {
+	return &DocumentHandler{svc: svc}
+}
+
+type documentDTO struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Type      string `json:"type"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Data      string `json:"data,omitempty"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+func documentDTOOf(id, title, typ string, width, height int, data string, created, updated time.Time) documentDTO {
+	return documentDTO{
+		ID: id, Title: title, Type: typ, Width: width, Height: height,
+		Data: data,
+		CreatedAt: created.UTC().Format(time.RFC3339),
+		UpdatedAt: updated.UTC().Format(time.RFC3339),
+	}
+}
+
+func ownerID(c *gin.Context) string {
+	raw, ok := c.Get("claims")
+	if !ok {
+		return ""
+	}
+	if claims, ok := raw.(*mw.Claims); ok {
+		return claims.UserID
+	}
+	return ""
+}
+
+func documentError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, service.ErrDocumentNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+	case errors.Is(err, service.ErrDocumentTooBig),
+		errors.Is(err, service.ErrTitleTooLong),
+		errors.Is(err, service.ErrInvalidDocument):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "something went wrong"})
+	}
+}
+
+// List returns the caller's documents — metadata only, no scene payloads,
+// so the dashboard list stays cheap.
+func (h *DocumentHandler) List(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+	offset, _ := strconv.Atoi(c.Query("offset"))
+	docs, err := h.svc.List(c.Request.Context(), ownerID(c), limit, offset)
+	if err != nil {
+		documentError(c, err)
+		return
+	}
+	out := make([]documentDTO, 0, len(docs))
+	for _, d := range docs {
+		out = append(out, documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.CreatedAt, d.UpdatedAt))
+	}
+	c.JSON(http.StatusOK, gin.H{"documents": out})
+}
+
+type createDocumentBody struct {
+	Title  string `json:"title"`
+	Type   string `json:"type"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	Data   string `json:"data"`
+}
+
+func (h *DocumentHandler) Create(c *gin.Context) {
+	var body createDocumentBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	d, err := h.svc.Create(c.Request.Context(), ownerID(c), body.Title, body.Type, body.Width, body.Height, body.Data)
+	if err != nil {
+		documentError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.CreatedAt, d.UpdatedAt)})
+}
+
+func (h *DocumentHandler) Get(c *gin.Context) {
+	d, err := h.svc.Get(c.Request.Context(), ownerID(c), c.Param("id"))
+	if err != nil {
+		documentError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, d.Data, d.CreatedAt, d.UpdatedAt)})
+}
+
+type updateDocumentBody struct {
+	Title string `json:"title"`
+	Data  string `json:"data"`
+}
+
+func (h *DocumentHandler) Update(c *gin.Context) {
+	var body updateDocumentBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	d, err := h.svc.Update(c.Request.Context(), ownerID(c), c.Param("id"), body.Title, body.Data)
+	if err != nil {
+		documentError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"document": documentDTOOf(d.ID, d.Title, d.Type, d.Width, d.Height, "", d.CreatedAt, d.UpdatedAt)})
+}
+
+func (h *DocumentHandler) Delete(c *gin.Context) {
+	if err := h.svc.Delete(c.Request.Context(), ownerID(c), c.Param("id")); err != nil {
+		documentError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}

@@ -1,0 +1,122 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"glybette.com/backend/internal/domain"
+	"glybette.com/backend/internal/repository"
+)
+
+var (
+	ErrDocumentNotFound = errors.New("document not found")
+	ErrDocumentTooBig   = errors.New("document is too large")
+	ErrTitleTooLong     = errors.New("title is too long")
+	ErrInvalidDocument  = errors.New("invalid document payload")
+)
+
+// Hard caps — generous for a slide deck, tight enough to keep rows small.
+const (
+	maxDocumentBytes = 2 << 20 // 2 MiB of scene JSON
+	maxTitleLength   = 140
+)
+
+type DocumentService struct {
+	docs repository.DocumentRepository
+}
+
+func NewDocumentService(docs repository.DocumentRepository) *DocumentService {
+	return &DocumentService{docs: docs}
+}
+
+// Create validates and persists a fresh document for the owner.
+func (s *DocumentService) Create(ctx context.Context, ownerID, title, docType string, width, height int, data string) (*domain.Document, error) {
+	if err := validatePayload(title, data); err != nil {
+		return nil, err
+	}
+	if docType == "" {
+		docType = domain.DocumentTypePresentation
+	}
+	if width <= 0 || width > 10000 {
+		width = 1920
+	}
+	if height <= 0 || height > 10000 {
+		height = 1080
+	}
+	d := &domain.Document{
+		ID:      newID(),
+		OwnerID: ownerID,
+		Title:   strings.TrimSpace(title),
+		Type:    docType,
+		Width:   width,
+		Height:  height,
+		Data:    data,
+	}
+	if d.Title == "" {
+		d.Title = "Untitled presentation"
+	}
+	if err := s.docs.CreateDocument(ctx, d); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+// Get returns a document only when the caller owns it — other people's ids
+// are indistinguishable from missing ones.
+func (s *DocumentService) Get(ctx context.Context, ownerID, id string) (*domain.Document, error) {
+	d, err := s.docs.DocumentByID(ctx, id)
+	if err != nil || d.OwnerID != ownerID {
+		return nil, ErrDocumentNotFound
+	}
+	return d, nil
+}
+
+// List returns the owner's documents, newest first.
+func (s *DocumentService) List(ctx context.Context, ownerID string, limit, offset int) ([]domain.Document, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	return s.docs.DocumentsByOwner(ctx, ownerID, limit, offset)
+}
+
+// Update overwrites title + payload for an owned document.
+func (s *DocumentService) Update(ctx context.Context, ownerID, id, title, data string) (*domain.Document, error) {
+	d, err := s.Get(ctx, ownerID, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := validatePayload(title, data); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(title) != "" {
+		d.Title = strings.TrimSpace(title)
+	}
+	d.Data = data
+	if err := s.docs.UpdateDocument(ctx, d); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+// Delete removes an owned document.
+func (s *DocumentService) Delete(ctx context.Context, ownerID, id string) error {
+	if _, err := s.Get(ctx, ownerID, id); err != nil {
+		return err
+	}
+	return s.docs.DeleteDocument(ctx, id)
+}
+
+func validatePayload(title, data string) error {
+	if len(title) > maxTitleLength {
+		return ErrTitleTooLong
+	}
+	if len(data) > maxDocumentBytes {
+		return ErrDocumentTooBig
+	}
+	if !json.Valid([]byte(data)) {
+		return ErrInvalidDocument
+	}
+	return nil
+}

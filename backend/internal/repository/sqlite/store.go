@@ -73,6 +73,19 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_refresh_user ON refresh_tokens(user_id);
+
+CREATE TABLE IF NOT EXISTS documents (
+  id         TEXT PRIMARY KEY,
+  owner_id   TEXT NOT NULL REFERENCES users(id),
+  title      TEXT NOT NULL DEFAULT '',
+  type       TEXT NOT NULL DEFAULT 'presentation',
+  width      INTEGER NOT NULL DEFAULT 1920,
+  height     INTEGER NOT NULL DEFAULT 1080,
+  data       TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner_id, updated_at);
 `)
 	if err != nil {
 		return err
@@ -276,4 +289,90 @@ func (s *Store) DeleteExpiredTokens(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// --- documents ---
+
+func scanDocument(row *sql.Row) (*domain.Document, error) {
+	var d domain.Document
+	var created, updated string
+	err := row.Scan(&d.ID, &d.OwnerID, &d.Title, &d.Type,
+		&d.Width, &d.Height, &d.Data, &created, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	d.CreatedAt, _ = time.Parse(rfc, created)
+	d.UpdatedAt, _ = time.Parse(rfc, updated)
+	return &d, nil
+}
+
+func (s *Store) CreateDocument(ctx context.Context, d *domain.Document) error {
+	now := time.Now().UTC().Format(rfc)
+	d.CreatedAt, _ = time.Parse(rfc, now)
+	d.UpdatedAt, _ = time.Parse(rfc, now)
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO documents (id,owner_id,title,type,width,height,data,created_at,updated_at)
+VALUES (?,?,?,?,?,?,?,?,?)`,
+		d.ID, d.OwnerID, d.Title, d.Type, d.Width, d.Height, d.Data, now, now)
+	return err
+}
+
+func (s *Store) DocumentByID(ctx context.Context, id string) (*domain.Document, error) {
+	return scanDocument(s.db.QueryRowContext(ctx,
+		`SELECT id,owner_id,title,type,width,height,data,created_at,updated_at
+		 FROM documents WHERE id = ?`, id))
+}
+
+func (s *Store) DocumentsByOwner(ctx context.Context, ownerID string, limit, offset int) ([]domain.Document, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id,owner_id,title,type,width,height,data,created_at,updated_at
+		 FROM documents WHERE owner_id = ? ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
+		ownerID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.Document
+	for rows.Next() {
+		var d domain.Document
+		var created, updated string
+		if err := rows.Scan(&d.ID, &d.OwnerID, &d.Title, &d.Type,
+			&d.Width, &d.Height, &d.Data, &created, &updated); err != nil {
+			return nil, err
+		}
+		d.CreatedAt, _ = time.Parse(rfc, created)
+		d.UpdatedAt, _ = time.Parse(rfc, updated)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) UpdateDocument(ctx context.Context, d *domain.Document) error {
+	now := time.Now().UTC().Format(rfc)
+	d.UpdatedAt, _ = time.Parse(rfc, now)
+	res, err := s.db.ExecContext(ctx, `
+UPDATE documents SET title = ?, data = ?, updated_at = ? WHERE id = ?`,
+		d.Title, d.Data, now, d.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) DeleteDocument(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM documents WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return repository.ErrNotFound
+	}
+	return nil
 }

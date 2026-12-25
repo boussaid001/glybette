@@ -35,3 +35,12 @@ type OTPRepository interface {
 	Delete(ctx context.Context, id string) error
 	DeleteExpired(ctx context.Context) (int64, error)
 }
+
+// DocumentRepository is the persistence port for saved designs.
+type DocumentRepository interface {
+	CreateDocument(ctx context.Context, d *domain.Document) error
+	DocumentByID(ctx context.Context, id string) (*domain.Document, error)
+	DocumentsByOwner(ctx context.Context, ownerID string, limit, offset int) ([]domain.Document, error)
+	UpdateDocument(ctx context.Context, d *domain.Document) error
+	DeleteDocument(ctx context.Context, id string) error
+}

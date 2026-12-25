@@ -13,7 +13,7 @@ import (
 	mw "glybette.com/backend/internal/transport/http/middleware"
 )
 
-func NewRouter(cfg *config.Config, auth *service.AuthService, issuer token.Issuer) *gin.Engine {
+func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.DocumentService, issuer token.Issuer) *gin.Engine {
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -23,6 +23,7 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, issuer token.Issue
 	r.Use(mw.CORS(cfg.CORSOrigins))
 
 	h := handlers.NewAuthHandler(cfg, auth)
+	dh := handlers.NewDocumentHandler(docs)
 
 	api := r.Group("/api/v1")
 	{
@@ -55,6 +56,12 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, issuer token.Issue
 			authed.GET("/me", h.Me)
 			authed.GET("/admin/users",
 				mw.RequireRole(string(domain.RoleAdmin)), h.ListUsers)
+
+			authed.GET("/documents", dh.List)
+			authed.POST("/documents", dh.Create)
+			authed.GET("/documents/:id", dh.Get)
+			authed.PUT("/documents/:id", dh.Update)
+			authed.DELETE("/documents/:id", dh.Delete)
 		}
 	}
 	return r
