@@ -216,21 +216,24 @@ function Scene({ id }: { id: SceneId }) {
   );
 }
 
-type CatIcon = "spark" | "slides" | "insta" | "play" | "poster" | "doc" | "star" | "photo" | "custom";
+type CatIcon = "spark" | "slides" | "heart" | "play" | "poster" | "doc" | "wb" | "email" | "star" | "photo" | "custom";
 type Cat = { id: string; label: string; icon: CatIcon; hue: string };
 const CATS: Cat[] = [
   { id: "you", label: "For you", icon: "spark", hue: "#8b5cf6" },
   { id: "slides", label: "Presentation", icon: "slides", hue: "#f97316" },
-  { id: "social", label: "Social media", icon: "insta", hue: "#ec4899" },
-  { id: "video", label: "Video", icon: "play", hue: "#ef4444" },
+  { id: "social", label: "Social media", icon: "heart", hue: "#ec4899" },
+  { id: "video", label: "Video", icon: "play", hue: "#a855f7" },
   { id: "poster", label: "Poster & print", icon: "poster", hue: "#f59e0b" },
   { id: "doc", label: "Doc", icon: "doc", hue: "#2563eb" },
+  { id: "wb", label: "Whiteboard", icon: "wb", hue: "#0ea5e9" },
+  { id: "email", label: "Email", icon: "email", hue: "#10b981" },
   { id: "logo", label: "Logo", icon: "star", hue: "#a3c400" },
   { id: "photo", label: "Photo editor", icon: "photo", hue: "#14b8a6" },
   { id: "custom", label: "Custom size", icon: "custom", hue: "#94a3b8" },
 ];
 
-// Small gradient square glyph for the category rail.
+// Small gradient square glyph for the category rail — playful metaphors,
+// Canva-style (heart for social, monitor with pie for slides…).
 function CatGlyph({ icon, hue }: { icon: CatIcon; hue: string }) {
   const id = `c-${icon}`;
   const w = "#fff";
@@ -239,19 +242,89 @@ function CatGlyph({ icon, hue }: { icon: CatIcon; hue: string }) {
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={hue} />
-          <stop offset="100%" stopColor={`color-mix(in srgb, ${hue} 60%, #18181b)`} />
+          <stop offset="100%" stopColor={`color-mix(in srgb, ${hue} 62%, #312e81)`} />
         </linearGradient>
       </defs>
       <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill={`url(#${id})`} />
-      {icon === "spark" && <path d="m12 5.8 1.5 3.9 4.1.4-3.2 2.6 1 4-3.4-2.1-3.4 2.1 1-4-3.2-2.6 4.1-.4Z" fill={w} />}
-      {icon === "slides" && <><rect x="5" y="6" width="14" height="9" rx="1.6" fill={w} /><path d="M10.4 18h3.2M12 15v3" stroke={w} strokeWidth="1.3" strokeLinecap="round" /><rect x="7.4" y="8.4" width="6" height="1.6" rx=".8" fill={hue} /><circle cx="15" cy="11" r="1.6" fill={hue} opacity=".7" /></>}
-      {icon === "insta" && <><rect x="5.8" y="5.8" width="12.4" height="12.4" rx="3.6" fill="none" stroke={w} strokeWidth="1.6" /><circle cx="12" cy="12" r="3" fill="none" stroke={w} strokeWidth="1.6" /><circle cx="15.9" cy="8.1" r="1.1" fill={w} /></>}
-      {icon === "play" && <><rect x="4" y="6" width="16" height="12" rx="3" fill={w} /><path d="M10.3 9.2v5.6l4.8-2.8Z" fill={hue} /></>}
-      {icon === "poster" && <><rect x="6.5" y="4" width="11" height="16" rx="1.8" fill={w} /><rect x="8.3" y="6.4" width="7.4" height="5" rx="1" fill={hue} opacity=".85" /><rect x="8.3" y="13.4" width="5.6" height="1.4" rx=".7" fill={hue} /><rect x="8.3" y="15.6" width="4.2" height="1.1" rx=".55" fill={hue} opacity=".55" /></>}
-      {icon === "doc" && <><path d="M7.5 4h6.5l3 3v13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20V5.5A1.5 1.5 0 0 1 8.5 4Z" fill={w} /><rect x="8.8" y="9" width="6.4" height="1.4" rx=".7" fill={hue} /><rect x="8.8" y="11.9" width="6.4" height="1.2" rx=".6" fill={hue} opacity=".55" /><rect x="8.8" y="14.5" width="4.2" height="1.2" rx=".6" fill={hue} opacity=".55" /></>}
-      {icon === "star" && <path d="m12 4.6 2 4.9 5.1.5-3.9 3.4 1.1 5-4.3-2.7-4.3 2.7 1.1-5-3.9-3.4 5.1-.5Z" fill={w} />}
-      {icon === "photo" && <><rect x="4" y="5" width="16" height="14" rx="2.4" fill={w} /><circle cx="9" cy="9.5" r="1.7" fill={hue} /><path d="m4.5 16.5 4.2-4.5 3 3.2 3.8-4 4 4.6v2.2a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5Z" fill={hue} opacity=".8" /></>}
-      {icon === "custom" && <rect x="5" y="5" width="14" height="14" rx="3" fill="none" stroke={w} strokeWidth="1.7" strokeDasharray="3.4 2.8" />}
+      {icon === "spark" && (
+        <>
+          <path d="m11.4 5.2 1.35 3.5 3.7.36-2.85 2.35.9 3.6-3.1-1.9-3.1 1.9.9-3.6-2.85-2.35 3.7-.36Z" fill={w} />
+          <path d="m16.6 14.9.62 1.6 1.66.17-1.28 1.05.4 1.61-1.4-.85-1.4.85.4-1.61-1.28-1.05 1.66-.17Z" fill={w} opacity=".85" />
+          <circle cx="7" cy="16.6" r="1.1" fill={w} opacity=".7" />
+        </>
+      )}
+      {icon === "slides" && (
+        <>
+          <rect x="4.6" y="5" width="14.8" height="10" rx="1.8" fill={w} />
+          <circle cx="10" cy="10" r="3.1" fill={hue} />
+          <path d="M10 6.9a3.1 3.1 0 0 1 2.7 4.7L10 10Z" fill={`color-mix(in srgb, ${hue} 55%, #fff)`} />
+          <rect x="14" y="7.6" width="3.4" height="1.5" rx=".75" fill={hue} opacity=".8" />
+          <rect x="14" y="10.4" width="3.4" height="1.5" rx=".75" fill={hue} opacity=".5" />
+          <path d="M12 15v3.2M9.4 18.4h5.2" stroke={w} strokeWidth="1.4" strokeLinecap="round" />
+        </>
+      )}
+      {icon === "heart" && (
+        <path d="M12 18.8C7.4 15.6 5 13 5 10.2 5 8.3 6.4 7 8.2 7c1.5 0 2.9.8 3.8 2.1C12.9 7.8 14.3 7 15.8 7c1.8 0 3.2 1.3 3.2 3.2 0 2.8-2.4 5.4-7 8.6Z" fill={w} />
+      )}
+      {icon === "play" && (
+        <>
+          <rect x="4" y="5.5" width="16" height="13" rx="2.6" fill={w} />
+          <path d="M10.2 9v6l5-3Z" fill={hue} />
+          <rect x="6.4" y="15.6" width="5" height="1.3" rx=".65" fill={hue} opacity=".45" />
+        </>
+      )}
+      {icon === "poster" && (
+        <>
+          <path d="M6.6 4.4h8l2.8 2.8v12a1.4 1.4 0 0 1-1.4 1.4H8a1.4 1.4 0 0 1-1.4-1.4Z" fill={w} />
+          <path d="M14.6 4.4v3h2.9" fill={hue} opacity=".7" />
+          <rect x="8.4" y="9.6" width="7.2" height="4.4" rx="1" fill={hue} opacity=".85" />
+          <rect x="8.4" y="15.8" width="5.4" height="1.4" rx=".7" fill={hue} />
+          <rect x="8.4" y="18" width="3.8" height="1.2" rx=".6" fill={hue} opacity=".5" />
+        </>
+      )}
+      {icon === "doc" && (
+        <>
+          <rect x="7" y="3.6" width="11" height="13" rx="2" fill={w} opacity=".55" transform="rotate(5 12.5 10)" />
+          <rect x="5.6" y="6.4" width="11" height="14" rx="2" fill={w} transform="rotate(-3 11 13.4)" />
+          <rect x="7.8" y="9.4" width="6.6" height="1.5" rx=".75" fill={hue} transform="rotate(-3 11 13.4)" />
+          <rect x="8" y="12.2" width="6.4" height="1.2" rx=".6" fill={hue} opacity=".55" transform="rotate(-3 11 13.4)" />
+          <rect x="8.2" y="14.8" width="4.4" height="1.2" rx=".6" fill={hue} opacity=".55" transform="rotate(-3 11 13.4)" />
+        </>
+      )}
+      {icon === "wb" && (
+        <>
+          <rect x="4" y="4.6" width="16" height="11.4" rx="2" fill={w} />
+          <path d="m7 9.6 2-2 2 2 2-2 2.4 2.4" stroke={hue} strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="8" cy="13" r=".9" fill={hue} opacity=".6" />
+          <path d="M8.5 20 10.2 16m5.3 4L13.8 16" stroke={w} strokeWidth="1.4" strokeLinecap="round" />
+        </>
+      )}
+      {icon === "email" && (
+        <>
+          <rect x="4" y="6" width="16" height="12" rx="2.4" fill={w} />
+          <path d="m5.5 7.6 6.5 5.1 6.5-5.1" stroke={hue} strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+      {icon === "star" && (
+        <>
+          <circle cx="12" cy="12" r="7.6" fill={w} />
+          <path d="m12 7.2 1.35 3.3 3.5.3-2.65 2.3.8 3.4L12 14.8l-3 1.7.8-3.4-2.65-2.3 3.5-.3Z" fill={hue} />
+        </>
+      )}
+      {icon === "photo" && (
+        <>
+          <rect x="4" y="5" width="16" height="14" rx="2.4" fill={w} />
+          <circle cx="9" cy="9.6" r="1.6" fill={hue} />
+          <path d="m4.5 16.6 4.4-4.6 3 3.1 3.6-3.9 4 4.4v1.9a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5Z" fill={hue} opacity=".85" />
+          <path d="m18.2 4.2.5 1.3 1.3.1-1 .9.3 1.3-1.1-.7-1.1.7.3-1.3-1-.9 1.3-.1Z" fill={w} />
+        </>
+      )}
+      {icon === "custom" && (
+        <>
+          <rect x="6.4" y="6.4" width="11.2" height="11.2" rx="2.4" fill="none" stroke={w} strokeWidth="1.6" strokeDasharray="3 2.4" />
+          <path d="M4 4h2.4M4 4v2.4M20 4h-2.4M20 4v2.4M4 20h2.4M4 20v-2.4M20 20h-2.4M20 20v-2.4" stroke={w} strokeWidth="1.5" strokeLinecap="round" />
+        </>
+      )}
     </svg>
   );
 }
@@ -259,7 +332,7 @@ function CatGlyph({ icon, hue }: { icon: CatIcon; hue: string }) {
 type Item = { label: string; size: string; scene: SceneId; cat: string };
 const FREQ: Item[] = [
   { label: "Mobile video", size: "1080 × 1920", scene: "reel", cat: "video" },
-  { label: "Email", size: "600 × 400", scene: "email", cat: "doc" },
+  { label: "Email", size: "600 × 400", scene: "email", cat: "email" },
   { label: "Instagram post", size: "1080 × 1080", scene: "insta", cat: "social" },
   { label: "Presentation", size: "1920 × 1080", scene: "slides", cat: "slides" },
 ];
@@ -273,7 +346,7 @@ const POPULAR: Item[] = [
 ];
 const DIFFERENT: Item[] = [
   { label: "YouTube thumbnail", size: "1280 × 720", scene: "yt", cat: "social" },
-  { label: "Whiteboard", size: "Infinite canvas", scene: "wb", cat: "custom" },
+  { label: "Whiteboard", size: "Infinite canvas", scene: "wb", cat: "wb" },
   { label: "Photo edit", size: "Any size", scene: "photoedit", cat: "photo" },
   { label: "Logo mark", size: "500 × 500", scene: "logo", cat: "logo" },
   { label: "Facebook cover", size: "820 × 312", scene: "fb", cat: "social" },
