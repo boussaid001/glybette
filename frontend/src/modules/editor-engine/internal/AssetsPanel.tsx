@@ -32,6 +32,8 @@ export function AssetsPanel() {
   const svgCache = useRef<Record<string, string>>({});
   const seq = useRef(0);
   const [hasMore, setHasMore] = useState(false);
+  const [errored, setErrored] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const pageRef = useRef(1);
 
@@ -52,16 +54,23 @@ export function AssetsPanel() {
     }).catch((err) => console.warn('[iconbatch]', err));
   };
 
-  // one silent retry before the empty state — a backend restart or network
-  // drop must never masquerade as "no icons match"
-  const fetchIcons = async (q: string, start: number) => {
-    try {
-      return await searchIcons(q, 48, start);
-    } catch {
-      await new Promise((r) => setTimeout(r, 1200));
-      return searchIcons(q, 48, start);
+  // a failed search must never masquerade as "no icons match": retry with
+  // backoff across the backend's cold-start window, and if every attempt
+  // fails surface an honest error state with manual recovery instead of a
+  // corpse panel that never refires because the query text didn't change
+  const withRetries = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    let lastErr: unknown;
+    for (const wait of [0, 1500, 3500]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      try {
+        return await fn();
+      } catch (err) {
+        lastErr = err;
+      }
     }
+    throw lastErr;
   };
+  const fetchIcons = (q: string, start: number) => searchIcons(q, 48, start);
 
   useEffect(() => {
     const mine = ++seq.current;
@@ -69,36 +78,30 @@ export function AssetsPanel() {
     setLoading(true);
     if (segment === "icons") {
       const q = debounced || "home";
-      void fetchIcons(q, 0)
+      void withRetries(() => fetchIcons(q, 0))
         .then(({ icons: rows, total }) => {
           if (seq.current !== mine) return;
           setIcons(rows);
           setHasMore(rows.length < total);
+          setErrored(false);
           hydrateSvgs(rows);
         })
-        .catch(() => { if (seq.current === mine) setIcons([]); })
+        .catch(() => { if (seq.current === mine) { setIcons([]); setErrored(true); } })
         .finally(() => { if (seq.current === mine) setLoading(false); });
     } else {
-      const fetchMedia = async () => {
-        try {
-          return await searchAssets(debounced, segment, 1);
-        } catch {
-          await new Promise((r) => setTimeout(r, 1200));
-          return searchAssets(debounced, segment, 1);
-        }
-      };
-      void fetchMedia()
+      void withRetries(() => searchAssets(debounced, segment, 1))
         .then((data) => {
           if (seq.current !== mine) return;
           setAssets(data.assets);
           setConfigured(data.configured);
           setHasMore(data.assets.length >= 20);
+          setErrored(false);
         })
-        .catch(() => { if (seq.current === mine) setAssets([]); })
+        .catch(() => { if (seq.current === mine) { setAssets([]); setErrored(true); } })
         .finally(() => { if (seq.current === mine) setLoading(false); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segment, debounced]);
+  }, [segment, debounced, retryNonce]);
 
   // paging forward appends into the visible grid — catalog positions are
   // stable within a query, so a user scrolling deep never loses their place
@@ -233,7 +236,14 @@ export function AssetsPanel() {
                   : <span className="ed-assets-iconloading" />}
             </button>
           ))}
-          {icons.length === 0 && <p className="ed-assets-empty">No icons match — try a simpler word.</p>}
+          {icons.length === 0 && (errored ? (
+            <div className="ed-assets-empty">
+              <p>The library is still warming up — one moment.</p>
+              <button type="button" className="ed-assets-retry" onClick={() => { setErrored(false); setRetryNonce((n) => n + 1); }}>Retry</button>
+            </div>
+          ) : (
+            <p className="ed-assets-empty">No icons match — try a simpler word.</p>
+          ))}
         </div>
       )}
 
@@ -257,7 +267,14 @@ export function AssetsPanel() {
               )}
             </button>
           ))}
-          {assets.length === 0 && <p className="ed-assets-empty">Nothing found — try another word.</p>}
+          {assets.length === 0 && (errored ? (
+            <div className="ed-assets-empty">
+              <p>The library is unreachable — check your connection.</p>
+              <button type="button" className="ed-assets-retry" onClick={() => { setErrored(false); setRetryNonce((n) => n + 1); }}>Retry</button>
+            </div>
+          ) : (
+            <p className="ed-assets-empty">Nothing found — try another word.</p>
+          ))}
         </div>
       )}
 

@@ -3288,6 +3288,20 @@ img.ed-share-collab-avatar { object-fit: cover; }
   color: var(--text); display: flex; flex-direction: column; gap: 2px;
 }
 .ed-assets-notice span { color: var(--text-2); font-size: 10.5px; }
+.ed-assets-retry {
+  margin-top: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+.ed-assets-retry:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); }
+
 .ed-assets-loadmore {
   display: flex;
   align-items: center;
