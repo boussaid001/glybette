@@ -134,6 +134,11 @@ export type VideoElement = ElementBase & {
   readonly muted?: boolean;
   /** Restart at the end — the gif vernacular. */
   readonly loop?: boolean;
+  /** Playback rate 0.25-2 — Canva's speed slider range. */
+  readonly playbackRate?: number;
+  /** Trim window in seconds — playback loops inside [trimStart, trimEnd]. */
+  readonly trimStart?: number;
+  readonly trimEnd?: number;
   readonly fit: "cover" | "contain";
 };
 

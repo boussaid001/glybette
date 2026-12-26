@@ -11,7 +11,7 @@ import {
   ungroupElements,
   updateElements,
 } from "@core/document";
-import type { AlignMode, Element, ImageElement, LineElement, TextElement } from "@core/document";
+import type { AlignMode, Element, ImageElement, LineElement, TextElement, VideoElement } from "@core/document";
 import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
 import { ColorSwatches } from "./ColorControl";
@@ -105,17 +105,7 @@ export function FloatingToolbar() {
         </>
       )}
       {primary.type === "line" && !multi && <LineControls el={primary} patch={patch} />}
-      {primary.type === "video" && !multi && (
-        <button
-          type="button"
-          className={`ed-tbtn ed-tbtn-wide${primary.playing ? " is-active" : ""}`}
-          onClick={() => patch({ playing: !primary.playing } as Partial<Element>)}
-          title={primary.playing ? "Pause" : "Play"}
-          data-testid="video-playpause"
-        >
-          {primary.playing ? "Pause" : "Play"}
-        </button>
-      )}
+      {primary.type === "video" && !multi && <VideoControls el={primary} patch={patch} />}
       {primary.type === "chart" && !multi && (
         <button
           type="button"
@@ -156,7 +146,7 @@ export function FloatingToolbar() {
       {/* opacity + position + flip popovers — single selection only */}
       {!multi && <AnimationMenu el={primary} patch={patch} />}
       {!multi && <OpacityControl el={primary} patch={patch} />}
-      {!multi && (primary.type === "shape" || primary.type === "image") && (
+      {!multi && (primary.type === "shape" || primary.type === "image" || primary.type === "video") && (
         <>
           <button type="button" className="ed-tbtn" title="Flip horizontal" aria-label="Flip horizontal"
             onClick={() => patch({ flipX: !primary.flipX } as Partial<Element>)}>
@@ -580,6 +570,138 @@ function usePopover() {
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
   return { open, setOpen, ref };
+}
+
+
+/** Video + gif transport suite — play/pause as a quiet icon button, then the
+ *  playback popover (speed, loop, sound) and trim window, the exact anatomy
+ *  of Canva's video toolbar minus the timeline furniture. */
+function VideoControls({
+  el,
+  patch,
+}: {
+  el: VideoElement;
+  patch: (p: Partial<Element>) => void;
+}) {
+  const playback = usePopover();
+  const trim = usePopover();
+  const rate = el.playbackRate ?? 1;
+  const isGif = Boolean(el.loop) && el.playing !== false && el.trimEnd == null && rate === 1;
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`ed-tbtn ed-tbtn-transport${el.playing ? " is-playing" : ""}`}
+        onClick={() => patch({ playing: !el.playing } as Partial<Element>)}
+        title={el.playing ? "Pause" : "Play"}
+        aria-label={el.playing ? "Pause" : "Play"}
+        data-testid="video-playpause"
+      >
+        {el.playing
+          ? <svg viewBox="0 0 16 16" width="13" height="13"><rect x="3.5" y="3" width="3" height="10" rx="0.8" fill="currentColor" /><rect x="9.5" y="3" width="3" height="10" rx="0.8" fill="currentColor" /></svg>
+          : <svg viewBox="0 0 16 16" width="13" height="13"><path d="M5 3.2v9.6c0 .9 1 1.5 1.8 1l7.4-4.8c.7-.5.7-1.5 0-2L6.8 2.2c-.8-.5-1.8.1-1.8 1Z" fill="currentColor" /></svg>}
+      </button>
+
+      <div className="ed-tmenuwrap" ref={playback.ref}>
+        <button
+          type="button"
+          className="ed-tbtn ed-tbtn-wide"
+          onClick={() => playback.setOpen((v) => !v)}
+          title="Playback — speed, loop, sound"
+          aria-label="Playback"
+          aria-expanded={playback.open}
+          data-testid="video-playback-open"
+        >
+          Playback
+        </button>
+        {playback.open && (
+          <div className="ed-tmenu ed-spacingmenu" role="menu">
+            <label className="ed-spacing-row">
+              <span>Speed</span>
+              <input
+                type="range" min={0.25} max={2} step={0.05}
+                value={rate}
+                onChange={(e) => patch({ playbackRate: Number(e.target.value) } as Partial<Element>)}
+                aria-label="Speed"
+                data-testid="video-speed"
+              />
+              <em>{rate.toFixed(2).replace(/\.?0+$/, "")}×</em>
+            </label>
+            <button
+              type="button"
+              className={`ed-tbtn-wide ed-playback-toggle${el.loop ? " is-on" : ""}`}
+              onClick={() => patch({ loop: !el.loop } as Partial<Element>)}
+              data-testid="video-loop"
+            >
+              <span>Loop</span>
+              <i className="ed-switch" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`ed-tbtn-wide ed-playback-toggle${el.muted === false ? " is-on" : ""}`}
+              onClick={() => patch({ muted: el.muted === false ? true : false } as Partial<Element>)}
+              title="Videos are silent by default — enable sound deliberately"
+              data-testid="video-sound"
+            >
+              <span>Sound</span>
+              <i className="ed-switch" aria-hidden="true" />
+            </button>
+            {isGif && <p className="ed-playback-hint">GIF playback — looping animation</p>}
+          </div>
+        )}
+      </div>
+
+      <div className="ed-tmenuwrap" ref={trim.ref}>
+        <button
+          type="button"
+          className="ed-tbtn ed-tbtn-wide"
+          onClick={() => trim.setOpen((v) => !v)}
+          title="Trim — choose where the clip starts and ends"
+          aria-label="Trim"
+          aria-expanded={trim.open}
+          data-testid="video-trim-open"
+        >
+          Trim
+        </button>
+        {trim.open && (
+          <div className="ed-tmenu ed-spacingmenu" role="menu">
+            {([
+              ["trimStart", "Starts at", el.trimStart ?? 0],
+              ["trimEnd", "Ends at", el.trimEnd ?? 0],
+            ] as const).map(([key, label, value]) => (
+              <label key={key} className="ed-spacing-row ed-trim-row">
+                <span>{label}</span>
+                <input
+                  type="number" min={0} step={0.5}
+                  value={value || ""}
+                  placeholder={key === "trimEnd" ? "end" : "0"}
+                  onChange={(e) => {
+                    const v = e.target.value === "" ? undefined : Math.max(0, Number(e.target.value));
+                    patch({ [key]: v } as Partial<Element>);
+                  }}
+                  aria-label={label}
+                  data-testid={`video-${key}`}
+                />
+                <em>s</em>
+              </label>
+            ))}
+            <p className="ed-playback-hint">Leave “Ends at” empty to play to the end.</p>
+            {(el.trimStart != null || el.trimEnd != null) && (
+              <button
+                type="button"
+                className="ed-tbtn-wide ed-resetadjust"
+                onClick={() => patch({ trimStart: undefined, trimEnd: undefined } as Partial<Element>)}
+              >
+                Reset trim
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <span className="ed-toolbar-sep" />
+    </>
+  );
 }
 
 function ImageControls({

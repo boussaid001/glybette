@@ -405,6 +405,82 @@
 .ed-swatch:hover { transform: scale(1.25); }
 .ed-swatch.is-active { border-color: var(--accent); transform: scale(1.15); }
 
+
+/* ---------- video / gif transport ---------- */
+/* the transport button is deliberately NOT the lime accent — media playback
+   is a neutral utility, so its active state is violet like the selection ui */
+.ed-tbtn-transport {
+  color: var(--text);
+}
+.ed-tbtn-transport.is-playing {
+  color: #8b5cf6;
+  background: color-mix(in srgb, #8b5cf6 14%, transparent);
+}
+.ed-tbtn-transport:hover { color: #8b5cf6; }
+
+.ed-playback-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--text);
+  border-radius: 8px;
+  cursor: pointer;
+  background: none;
+  border: none;
+  text-align: left;
+}
+.ed-playback-toggle:hover { background: var(--bg-input); }
+.ed-switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+  transition: background 0.15s ease;
+  flex: none;
+}
+.ed-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.ed-playback-toggle.is-on .ed-switch { background: #8b5cf6; }
+.ed-playback-toggle.is-on .ed-switch::after { transform: translateX(12px); }
+
+.ed-playback-hint {
+  margin: 4px 10px 6px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.ed-trim-row input[type="number"] {
+  width: 58px;
+  padding: 4px 6px;
+  font-size: 12px;
+  text-align: right;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+  color: var(--text);
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.ed-trim-row input[type="number"]::-webkit-outer-spin-button,
+.ed-trim-row input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 /* ---------- inline text editor ---------- */
 .ed-texteditor {
   position: absolute;

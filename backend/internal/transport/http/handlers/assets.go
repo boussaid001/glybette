@@ -225,3 +225,58 @@ func (h *AssetsHandler) Acquire(c *gin.Context) {
 	h.acquired[key] = stored.ID
 	c.JSON(http.StatusOK, gin.H{"id": stored.ID, "url": "/api/v1/media/" + stored.ID})
 }
+
+// Stream proxies upstream media bytes live — same-origin playback for video,
+// which solves two hard problems at once: pixabay's cdn sends no CORS headers
+// (so crossOrigin-anonymous playback fails outright) and serves mp4s as
+// binary/octet-stream (so even permissive playback can choke). Range headers
+// pass through both ways so trim seeking stays instant.
+func (h *AssetsHandler) Stream(c *gin.Context) {
+	raw := c.Query("url")
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid url"})
+		return
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if !strings.HasSuffix(host, "pixabay.com") && !strings.HasSuffix(host, "cdn.pixabay.com") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "host not streamable"})
+		return
+	}
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, raw, nil)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "stream failed"})
+		return
+	}
+	if rng := c.GetHeader("Range"); rng != "" {
+		req.Header.Set("Range", rng)
+	}
+	resp, err := h.client.Do(req)
+	if err != nil || resp.StatusCode >= 400 {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "stream failed"})
+		return
+	}
+	defer resp.Body.Close()
+
+	// correct upstream content-type lies — browsers refuse octet-stream video
+	ct := resp.Header.Get("Content-Type")
+	if ct == "" || ct == "binary/octet-stream" {
+		switch {
+		case strings.HasSuffix(strings.ToLower(parsed.Path), ".mp4"):
+			ct = "video/mp4"
+		case strings.HasSuffix(strings.ToLower(parsed.Path), ".webm"):
+			ct = "video/webm"
+		default:
+			ct = "application/octet-stream"
+		}
+	}
+	for _, h := range []string{"Content-Range", "Accept-Ranges", "Content-Length"} {
+		if v := resp.Header.Get(h); v != "" {
+			c.Header(h, v)
+		}
+	}
+	c.Header("Content-Type", ct)
+	c.Header("Cache-Control", "private, max-age=86400")
+	c.Status(resp.StatusCode)
+	_, _ = io.Copy(c.Writer, resp.Body)
+}

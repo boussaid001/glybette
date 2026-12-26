@@ -56,6 +56,9 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 		api.GET("/shared/:token", dh.PublicView)
 		// Media bytes are public-by-unguessable-id so shared decks render.
 		api.GET("/media/:id", uh.Serve)
+		// public like media serving — shared decks must play their videos;
+		// safety comes from the host allowlist, not from auth
+		api.GET("/assets/stream", ah.Stream)
 		// Font catalog is public reference data, proxied server-side.
 		api.GET("/fonts", fh.List)
 

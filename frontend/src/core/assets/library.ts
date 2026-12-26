@@ -66,3 +66,8 @@ export async function acquireAsset(url: string, name: string): Promise<{ id: str
   if (!res.ok) throw new Error("acquire failed");
   return res.json() as Promise<{ id: string; url: string }>;
 }
+
+/** playback url through the backend stream proxy — same-origin video bytes */
+export function streamUrl(upstreamUrl: string): string {
+  return `/api/v1/assets/stream?url=${encodeURIComponent(upstreamUrl)}`;
+}

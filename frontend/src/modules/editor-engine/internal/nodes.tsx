@@ -578,10 +578,28 @@ function VideoNode(props: NodeProps<VideoElement>) {
   useEffect(() => {
     if (!video) return;
     video.muted = element.muted !== false; // silent by default — canvas is a visual medium
-    video.loop = Boolean(element.loop);
+    video.loop = Boolean(element.loop) && element.trimEnd == null;
+    video.playbackRate = element.playbackRate ?? 1;
     if (playing) void video.play().catch(() => undefined);
     else video.pause();
-  }, [video, playing, element.muted, element.loop]);
+  }, [video, playing, element.muted, element.loop, element.playbackRate, element.trimEnd]);
+
+  // trim enforcement — native loop covers the untrimmed case, but a trimmed
+  // clip loops inside its window, which the loop attribute cannot express
+  useEffect(() => {
+    if (!video) return;
+    const start = element.trimStart ?? 0;
+    const end = element.trimEnd;
+    if (!start && end == null) return;
+    const clamp = () => {
+      if (video.currentTime < start - 0.05 || (end != null && video.currentTime >= end)) {
+        video.currentTime = start;
+      }
+    };
+    video.addEventListener("timeupdate", clamp);
+    if (video.currentTime < start) video.currentTime = start;
+    return () => video.removeEventListener("timeupdate", clamp);
+  }, [video, element.trimStart, element.trimEnd]);
 
   const getNode = useCallback(() => konvaNode, [konvaNode]);
   useLayerPump(playing && Boolean(video), getNode);

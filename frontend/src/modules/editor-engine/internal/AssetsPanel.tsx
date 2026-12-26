@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { searchAssets, searchIcons, acquireAsset, iconSvgUrl } from "@core/assets";
+import { searchAssets, searchIcons, acquireAsset, iconSvgUrl, streamUrl } from "@core/assets";
 import type { Asset, IconResult } from "@core/assets";
 import { insertAcquiredImage, insertAcquiredVideo, insertExternalIcon } from "./elementInsert";
 
@@ -66,10 +66,13 @@ export function AssetsPanel() {
       // interactive-weight path: even tiny renditions run 10-25MB, far too
       // heavy for download-on-click. images must be acquired: permanent
       // hotlinking is forbidden for them, and they're light enough to afford it
+      // playback streams through the backend proxy: same-origin bytes mean
+      // no cors failure, no canvas tainting, correct video/mp4 mime, and
+      // range passthrough keeps trim seeking instant
       if (asset.type === "video") {
-        insertAcquiredVideo(asset.fullUrl, asset.width, asset.height);
+        insertAcquiredVideo(streamUrl(asset.fullUrl), asset.width, asset.height);
       } else if (asset.type === "gif") {
-        insertAcquiredVideo(asset.fullUrl, asset.width, asset.height, true);
+        insertAcquiredVideo(streamUrl(asset.fullUrl), asset.width, asset.height, true);
       } else {
         const local = await acquireAsset(asset.fullUrl, `${asset.source}-${asset.id}`);
         insertAcquiredImage(local.url, asset.width, asset.height);
