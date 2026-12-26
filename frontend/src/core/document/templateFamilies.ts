@@ -1,5 +1,5 @@
 /**
- * Template families — 4 visual themes × 6 archetypes = 24 designed slides.
+ * Template families — 12 visual themes × 13 archetypes = 156 designed slides.
  * Generating from themes keeps every family internally consistent (colors,
  * fonts, rhythm) and avoids 24 copies of the same layout code.
  */
@@ -52,6 +52,36 @@ export const THEMES: readonly TemplateTheme[] = [
     family: "Playful",
     bg: "#fff4e4", paper: "#ffe1a8", ink: "#22203a", muted: "#8a7d9b",
     accent: "#ff5c8a", fontDisplay: "Lobster", fontBody: "Inter", dark: false,
+  },
+  {
+    family: "Midnight",
+    bg: "#0e1526", paper: "#1b2540", ink: "#eef1f8", muted: "#8b96b3",
+    accent: "#5e8cff", fontDisplay: "Sora", fontBody: "Inter", dark: true,
+  },
+  {
+    family: "Sunset",
+    bg: "#2b1611", paper: "#40211a", ink: "#fbeee4", muted: "#c39a89",
+    accent: "#ff8a4c", fontDisplay: "DM Serif Display", fontBody: "Inter", dark: true,
+  },
+  {
+    family: "Forest",
+    bg: "#0f1f17", paper: "#1c3327", ink: "#e9f2ea", muted: "#8fae99",
+    accent: "#7bc950", fontDisplay: "Space Grotesk", fontBody: "Inter", dark: true,
+  },
+  {
+    family: "Blush",
+    bg: "#fdf2f4", paper: "#f7dfe5", ink: "#3d1f2a", muted: "#a37786",
+    accent: "#d4447c", fontDisplay: "Playfair Display", fontBody: "Inter", dark: false,
+  },
+  {
+    family: "Ocean",
+    bg: "#eef6f7", paper: "#d4e9ec", ink: "#10333c", muted: "#5f8590",
+    accent: "#0e8a9e", fontDisplay: "Archivo", fontBody: "Inter", dark: false,
+  },
+  {
+    family: "Swiss",
+    bg: "#f5f5f4", paper: "#e4e4e2", ink: "#161616", muted: "#757574",
+    accent: "#e02417", fontDisplay: "Archivo", fontBody: "Inter", dark: false,
   },
 ];
 
@@ -160,6 +190,109 @@ const ARCHETYPES: readonly Archetype[] = [
       text(t, 220, 240, 1480, 400, "“The best way to predict the future is to invent it.”", 84, 600, t.ink, "center"),
       shape("rect", W / 2 - 60, 700, 120, 10, t.accent, 5),
       text(t, 220, 750, 1480, 60, "Alan Kay", 32, 500, t.muted, "center", false),
+    ]),
+  },
+  {
+    kind: "agenda",
+    name: "Agenda",
+    build: (t) => page(t, [
+      text(t, 140, 120, 800, 110, "Today", 76, 700),
+      shape("rect", 140, 244, 90, 10, t.accent, 5),
+      ...[0, 1, 2, 3].flatMap((i) => [
+        text(t, 140, 330 + i * 172, 120, 90, `0${i + 1}`, 54, 700, t.accent),
+        text(t, 300, 330 + i * 172, 1150, 66,
+          ["The opening — why we are here", "The evidence, in three chapters",
+           "What it means for the roadmap", "Questions and the close"][i]!, 44, 600),
+        shape("rect", 300, 430 + i * 172, 1460, 2, t.paper),
+      ]),
+    ]),
+  },
+  {
+    kind: "compare",
+    name: "Comparison",
+    build: (t) => page(t, [
+      text(t, 140, 110, 1200, 100, "Two ways forward", 68, 700),
+      shape("rect", 140, 240, 700, 700, t.paper, 24),
+      shape("rect", 1080, 240, 700, 700, t.accent, 24),
+      text(t, 210, 310, 560, 70, "Option A", 44, 700),
+      text(t, 210, 420, 540, 420,
+        "The safe path.\n\nLower cost, familiar ground, slower payoff. Use this column to argue the honest case.",
+        30, 400, t.muted, "left", false),
+      text(t, 1150, 310, 560, 70, "Option B", 44, 700, t.dark ? t.bg : "#ffffff"),
+      text(t, 1150, 420, 540, 420,
+        "The bold path.\n\nHigher stakes, new ground, the bigger story. Use this column to make it concrete.",
+        30, 400, t.dark ? t.bg : "#ffffff", "left", false),
+    ]),
+  },
+  {
+    kind: "team",
+    name: "Team",
+    build: (t) => page(t, [
+      text(t, 140, 110, 1100, 100, "The people behind it", 68, 700),
+      shape("rect", 140, 240, 90, 10, t.accent, 5),
+      ...[0, 1, 2].flatMap((i) => [
+        shape("ellipse", 170 + i * 560, 350, 300, 300, t.paper),
+        text(t, 170 + i * 560, 420, 300, 130, ["AK", "JM", "SR"][i]!, 74, 700, t.accent, "center"),
+        text(t, 130 + i * 560, 720, 380, 60, ["Alex Kim", "Jo Mora", "Sam Ray"][i]!, 36, 650, t.ink, "center"),
+        text(t, 130 + i * 560, 788, 380, 50, ["Design", "Engineering", "Story"][i]!, 26, 400, t.muted, "center", false),
+      ]),
+    ]),
+  },
+  {
+    kind: "timeline",
+    name: "Timeline",
+    build: (t) => page(t, [
+      text(t, 140, 120, 1100, 100, "The road so far", 68, 700),
+      shape("rect", 160, 560, 1600, 4, t.paper),
+      ...[0, 1, 2, 3].flatMap((i) => [
+        shape("ellipse", 220 + i * 440, 546, 32, 32, t.accent),
+        text(t, 165 + i * 440, 450, 200, 60, ["Q1", "Q2", "Q3", "Q4"][i]!, 40, 700, t.accent),
+        text(t, 130 + i * 440, 630, 300, 120,
+          ["The first sketch", "Proof it works", "The hard pivot", "Where we are now"][i]!, 30, 600),
+      ]),
+    ]),
+  },
+  {
+    kind: "stats",
+    name: "Stats row",
+    build: (t) => page(t, [
+      text(t, 140, 110, 1200, 100, "The numbers that matter", 64, 700),
+      ...[0, 1, 2].flatMap((i) => [
+        shape("rect", 140 + i * 580, 300, 500, 560, t.paper, 24),
+        text(t, 190 + i * 580, 400, 400, 170, ["3.2×", "92%", "14d"][i]!, 120, 700, t.accent),
+        shape("rect", 196 + i * 580, 610, 70, 8, t.accent, 4),
+        text(t, 196 + i * 580, 660, 390, 110,
+          ["Growth since the pivot", "Users who come back weekly", "Idea to first launch"][i]!, 32, 600),
+      ]),
+    ]),
+  },
+  {
+    kind: "process",
+    name: "Process",
+    build: (t) => page(t, [
+      text(t, 140, 110, 1100, 100, "How it works", 68, 700),
+      shape("rect", 140, 240, 90, 10, t.accent, 5),
+      ...[0, 1, 2].flatMap((i) => [
+        shape("ellipse", 200 + i * 580, 380, 110, 110, t.accent),
+        text(t, 200 + i * 580, 398, 110, 80, `${i + 1}`, 52, 700, t.dark ? t.bg : "#ffffff", "center"),
+        ...(i < 2 ? [shape("rect", 330 + i * 580, 432, 420, 4, t.paper)] : []),
+        text(t, 150 + i * 580, 550, 420, 70, ["Discover", "Design", "Deliver"][i]!, 44, 700),
+        text(t, 150 + i * 580, 636, 410, 150,
+          ["Frame the problem before touching the solution.",
+           "Shape the answer, test it against reality.",
+           "Ship it, measure it, tell the story."][i]!, 27, 400, t.muted, "left", false),
+      ]),
+    ]),
+  },
+  {
+    kind: "closing",
+    name: "Closing",
+    build: (t) => page(t, [
+      shape("ellipse", W - 380, H - 380, 560, 560, t.paper),
+      text(t, 260, 360, 1400, 200, "Thank you", 130, 700, t.ink, "center"),
+      shape("rect", W / 2 - 70, 620, 140, 10, t.accent, 5),
+      text(t, 260, 690, 1400, 70, "Questions welcome — find us after the talk", 32, 400, t.muted, "center", false),
+      text(t, 260, 880, 1400, 60, "hello@yourteam.com", 30, 600, t.accent, "center", false),
     ]),
   },
 ];
