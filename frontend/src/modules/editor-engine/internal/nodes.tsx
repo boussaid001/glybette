@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import KonvaLib from "konva";
-import { Ellipse, Image as KonvaImage, Line, Rect, RegularPolygon, Text, Group, Path } from "react-konva";
+import { Ellipse, Image as KonvaImage, Line, Rect, RegularPolygon, Text, Group, Path , Star} from "react-konva";
 import type Konva from "konva";
 import { encodeQr } from "@core/document";
 import type {
@@ -202,6 +202,81 @@ export function TextNode(props: NodeProps<TextElement>) {
   );
 }
 
+
+/* ---- premium shape geometry ----
+   polygons live in unit space and scale to the element box at render;
+   curved kinds draw through sceneFunc paths in the same unit space. */
+const UNIT_POLYS: Record<string, number[]> = {
+  diamond: [0.5, 0, 1, 0.5, 0.5, 1, 0, 0.5],
+  hexagon: [0.25, 0.02, 0.75, 0.02, 0.98, 0.5, 0.75, 0.98, 0.25, 0.98, 0.02, 0.5],
+  pentagon: [0.5, 0.02, 0.98, 0.38, 0.79, 0.98, 0.21, 0.98, 0.02, 0.38],
+  chevron: [0.35, 0.05, 0.95, 0.05, 0.95, 0.95, 0.35, 0.95, 0.05, 0.5],
+  arrowblock: [0.02, 0.28, 0.6, 0.28, 0.6, 0.05, 0.98, 0.5, 0.6, 0.95, 0.6, 0.72, 0.02, 0.72],
+  lightning: [0.58, 0.02, 0.2, 0.56, 0.46, 0.56, 0.36, 0.98, 0.82, 0.4, 0.54, 0.4],
+  cross: [0.35, 0.02, 0.65, 0.02, 0.65, 0.35, 0.98, 0.35, 0.98, 0.65, 0.65, 0.65, 0.65, 0.98, 0.35, 0.98, 0.35, 0.65, 0.02, 0.65, 0.02, 0.35, 0.35, 0.35],
+  parallelogram: [0.28, 0.02, 0.98, 0.02, 0.72, 0.98, 0.02, 0.98],
+};
+
+function scalePoints(unit: number[], w: number, h: number): number[] {
+  return unit.map((v, i) => (i % 2 === 0 ? v * w : v * h));
+}
+
+type SceneCtx = {
+  beginPath: () => void;
+  moveTo: (x: number, y: number) => void;
+  lineTo: (x: number, y: number) => void;
+  bezierCurveTo: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+  arc: (x: number, y: number, r: number, s: number, e: number, ccw?: boolean) => void;
+  closePath: () => void;
+  fillStrokeShape: (shape: unknown) => void;
+};
+
+function drawCurved(kind: string, w: number, h: number) {
+  return (ctx: SceneCtx, shape: unknown) => {
+    const u = (x: number) => x * w;
+    const v = (y: number) => y * h;
+    ctx.beginPath();
+    if (kind === "heart") {
+      ctx.moveTo(u(0.5), v(0.92));
+      ctx.bezierCurveTo(u(0.08), v(0.6), u(0.0), v(0.34), u(0.14), v(0.16));
+      ctx.bezierCurveTo(u(0.28), v(0.0), u(0.46), v(0.08), u(0.5), v(0.26));
+      ctx.bezierCurveTo(u(0.54), v(0.08), u(0.72), v(0.0), u(0.86), v(0.16));
+      ctx.bezierCurveTo(u(1.0), v(0.34), u(0.92), v(0.6), u(0.5), v(0.92));
+    } else if (kind === "speech") {
+      const r = Math.min(w, h) * 0.14;
+      ctx.moveTo(u(0.02) + r, v(0.02));
+      ctx.lineTo(u(0.98) - r, v(0.02));
+      ctx.arc(u(0.98) - r, v(0.02) + r, r, -Math.PI / 2, 0);
+      ctx.lineTo(u(0.98), v(0.74) - r);
+      ctx.arc(u(0.98) - r, v(0.74) - r, r, 0, Math.PI / 2);
+      ctx.lineTo(u(0.38), v(0.74));
+      ctx.lineTo(u(0.2), v(0.98));
+      ctx.lineTo(u(0.24), v(0.74));
+      ctx.lineTo(u(0.02) + r, v(0.74));
+      ctx.arc(u(0.02) + r, v(0.74) - r, r, Math.PI / 2, Math.PI);
+      ctx.lineTo(u(0.02), v(0.02) + r);
+      ctx.arc(u(0.02) + r, v(0.02) + r, r, Math.PI, Math.PI * 1.5);
+    } else if (kind === "blob") {
+      ctx.moveTo(u(0.5), v(0.04));
+      ctx.bezierCurveTo(u(0.82), v(0.0), u(0.99), v(0.22), u(0.94), v(0.48));
+      ctx.bezierCurveTo(u(0.9), v(0.74), u(0.74), v(0.96), u(0.48), v(0.94));
+      ctx.bezierCurveTo(u(0.22), v(0.92), u(0.04), v(0.74), u(0.06), v(0.48));
+      ctx.bezierCurveTo(u(0.08), v(0.22), u(0.2), v(0.08), u(0.5), v(0.04));
+    } else if (kind === "ring") {
+      ctx.arc(u(0.5), v(0.5), Math.min(w, h) * 0.48, 0, Math.PI * 2);
+      ctx.moveTo(u(0.5) + Math.min(w, h) * 0.27, v(0.5));
+      ctx.arc(u(0.5), v(0.5), Math.min(w, h) * 0.27, 0, Math.PI * 2, true);
+    } else if (kind === "halfcircle") {
+      ctx.moveTo(u(0.02), v(0.98));
+      ctx.arc(u(0.5), v(0.98), w * 0.48, Math.PI, 0);
+      ctx.lineTo(u(0.98), v(0.98));
+      ctx.lineTo(u(0.02), v(0.98));
+    }
+    ctx.closePath();
+    ctx.fillStrokeShape(shape);
+  };
+}
+
 export function ShapeNode(props: NodeProps<ShapeElement>) {
   const { element } = props;
   const strokeProps =
@@ -244,6 +319,44 @@ export function ShapeNode(props: NodeProps<ShapeElement>) {
           width={element.width}
           height={element.height}
           cornerRadius={element.cornerRadius}
+          fill={element.fill}
+          {...strokeProps}
+        />
+      )}
+      {element.shapeKind === "star" && (
+        <Star
+          x={element.width / 2}
+          y={element.height / 2}
+          numPoints={5}
+          innerRadius={Math.min(element.width, element.height) * 0.24}
+          outerRadius={Math.min(element.width, element.height) / 2}
+          fill={element.fill}
+          {...strokeProps}
+        />
+      )}
+      {element.shapeKind === "burst" && (
+        <Star
+          x={element.width / 2}
+          y={element.height / 2}
+          numPoints={16}
+          innerRadius={Math.min(element.width, element.height) * 0.38}
+          outerRadius={Math.min(element.width, element.height) / 2}
+          fill={element.fill}
+          {...strokeProps}
+        />
+      )}
+      {element.shapeKind! in UNIT_POLYS && (
+        <Line
+          points={scalePoints(UNIT_POLYS[element.shapeKind]!, element.width, element.height)}
+          closed
+          fill={element.fill}
+          {...strokeProps}
+        />
+      )}
+      {["heart", "speech", "blob", "ring", "halfcircle"].includes(element.shapeKind) && (
+        <Line
+          points={[]}
+          sceneFunc={drawCurved(element.shapeKind, element.width, element.height) as never}
           fill={element.fill}
           {...strokeProps}
         />

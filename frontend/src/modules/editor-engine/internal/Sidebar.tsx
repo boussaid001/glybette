@@ -56,6 +56,58 @@ function insertShape(kind: ShapeKind, fill: string, cornerRadius = 0) {
   select(el.id);
 }
 
+
+const PREMIUM_SHAPES: {
+  kind: ShapeKind; label: string; fill: string;
+  width: number; height: number; preview: string; viewBox?: string;
+}[] = [
+  { kind: "star", label: "Star", fill: "#ffd15c", width: 340, height: 340,
+    preview: "M22 6l4.6 9.9 10.4 1.2-7.7 7 2.1 10.3L22 29.4l-9.4 5-2.1-10.3-7.7-7 10.4-1.2z" },
+  { kind: "burst", label: "Burst", fill: "#ff5c8a", width: 360, height: 360,
+    preview: "M22 4l2.5 5.2 5.4-1.8.8 5.7 5.7.8-1.8 5.4L39 22l-4.4 2.7 1.8 5.4-5.7.8-.8 5.7-5.4-1.8L22 40l-2.5-5.2-5.4 1.8-.8-5.7-5.7-.8 1.8-5.4L5 22l4.4-2.7-1.8-5.4 5.7-.8.8-5.7 5.4 1.8z" },
+  { kind: "heart", label: "Heart", fill: "#ff6b7a", width: 320, height: 300,
+    preview: "M22 38C8 28 4 19 8.5 12.5 13 6 20 8 22 14c2-6 9-8 13.5-1.5C40 19 36 28 22 38z" },
+  { kind: "hexagon", label: "Hexagon", fill: "#7bc950", width: 360, height: 320,
+    preview: "M13 6h18l9 16-9 16H13L4 22z" },
+  { kind: "diamond", label: "Diamond", fill: "#6ec5ff", width: 320, height: 320,
+    preview: "M22 4l18 18-18 18L4 22z" },
+  { kind: "pentagon", label: "Pentagon", fill: "#b58cff", width: 340, height: 330,
+    preview: "M22 5l17 12.4L32.5 35h-21L5 17.4z" },
+  { kind: "speech", label: "Speech", fill: "#6ec5ff", width: 420, height: 320,
+    preview: "M7 5h30a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H20l-7 8 1.5-8H7a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z" },
+  { kind: "chevron", label: "Chevron", fill: "#a3c400", width: 400, height: 280,
+    preview: "M8 6h22l10 16-10 16H8l10-16z" },
+  { kind: "arrowblock", label: "Arrow", fill: "#8b5cf6", width: 460, height: 240,
+    preview: "M3 15h20V7l15 15-15 15v-8H3z" },
+  { kind: "lightning", label: "Bolt", fill: "#ffd735", width: 260, height: 380,
+    preview: "M26 3L10 25h9l-4 16 16-22h-9z" },
+  { kind: "cross", label: "Plus", fill: "#ff6b57", width: 320, height: 320,
+    preview: "M15 4h14v11h11v14H29v11H15V29H4V15h11z" },
+  { kind: "ring", label: "Ring", fill: "#5e8cff", width: 320, height: 320,
+    preview: "M22 5a17 17 0 1 0 0 34 17 17 0 0 0 0-34zm0 10a7 7 0 1 1 0 14 7 7 0 0 1 0-14z" },
+  { kind: "halfcircle", label: "Half pie", fill: "#ffb36b", width: 360, height: 200,
+    preview: "M4 37a18 18 0 0 1 36 0z" },
+  { kind: "blob", label: "Blob", fill: "#f6c6d9", width: 380, height: 360,
+    preview: "M22 4c10-1 18 6 17 15s-6 18-16 17S5 29 6 20 12 5 22 4z" },
+  { kind: "parallelogram", label: "Slant", fill: "#0fb5a8", width: 420, height: 280,
+    preview: "M12 6h28L30 38H2z" },
+];
+
+function insertPremium(preset: (typeof PREMIUM_SHAPES)[number]) {
+  const { doc, activePageId, mutate, select } = useDocumentStore.getState();
+  const pageId = activePageId ?? doc?.pages[0]?.id;
+  if (!doc || !pageId) return;
+  const { width, height } = preset;
+  const el = {
+    id: newId(), type: "shape" as const, shapeKind: preset.kind,
+    x: (doc.width - width) / 2, y: (doc.height - height) / 2,
+    width, height, rotation: 0, opacity: 1,
+    fill: preset.fill, stroke: "transparent", strokeWidth: 0, cornerRadius: 0,
+  };
+  mutate((d) => addElement(d, pageId, el));
+  select(el.id);
+}
+
 function insertText(preset: (typeof TEXT_PRESETS)[number]) {
   const { doc, activePageId, mutate, select } = useDocumentStore.getState();
   const pageId = activePageId ?? doc?.pages[0]?.id;
@@ -94,6 +146,24 @@ function ElementsPanel() {
               {preset.kind === "ellipse" && <circle cx="22" cy="22" r="16" fill={preset.fill} />}
               {preset.kind === "triangle" && <path d="M22 7 38 36H6Z" fill={preset.fill} />}
               {preset.kind === "line" && <path d="M6 22h32" stroke={preset.fill} strokeWidth="5" strokeLinecap="round" />}
+            </svg>
+            <span>{preset.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="ed-panel-section">Premium shapes</div>
+      <div className="ed-shapes-grid">
+        {PREMIUM_SHAPES.map((preset) => (
+          <button
+            key={preset.label}
+            type="button"
+            className="ed-shape-btn"
+            onClick={() => insertPremium(preset)}
+            title={preset.label}
+            data-testid={`shape-${preset.kind}`}
+          >
+            <svg viewBox="0 0 44 44" width="34" height="34" aria-hidden="true">
+              <path d={preset.preview} fill={preset.fill} />
             </svg>
             <span>{preset.label}</span>
           </button>

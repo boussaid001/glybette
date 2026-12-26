@@ -47,7 +47,11 @@ export type TextElement = ElementBase & {
   };
 };
 
-export type ShapeKind = "rect" | "ellipse" | "triangle" | "line";
+export type ShapeKind =
+  | "rect" | "ellipse" | "triangle" | "line"
+  | "star" | "burst" | "heart" | "hexagon" | "diamond" | "pentagon"
+  | "speech" | "chevron" | "arrowblock" | "lightning" | "cross"
+  | "ring" | "halfcircle" | "blob" | "parallelogram";
 
 export type ShapeElement = ElementBase & {
   readonly type: "shape";
