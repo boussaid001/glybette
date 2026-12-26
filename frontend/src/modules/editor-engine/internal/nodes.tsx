@@ -577,9 +577,11 @@ function VideoNode(props: NodeProps<VideoElement>) {
 
   useEffect(() => {
     if (!video) return;
+    video.muted = element.muted !== false; // silent by default — canvas is a visual medium
+    video.loop = Boolean(element.loop);
     if (playing) void video.play().catch(() => undefined);
     else video.pause();
-  }, [video, playing]);
+  }, [video, playing, element.muted, element.loop]);
 
   const getNode = useCallback(() => konvaNode, [konvaNode]);
   useLayerPump(playing && Boolean(video), getNode);

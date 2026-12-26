@@ -78,9 +78,14 @@ func (h *AssetsHandler) Search(c *gin.Context) {
 
 	var hits []assets.Asset
 	var err error
-	if kind == "video" {
-		hits, err = h.pixabay.SearchVideos(c.Request.Context(), query, page)
-	} else {
+	switch kind {
+	case "video":
+		hits, err = h.pixabay.SearchVideos(c.Request.Context(), query, "film", page)
+	case "gif":
+		// gifs are short looping animations — pixabay catalogs them in the
+		// video endpoint, which is also how they play smoothest on canvas
+		hits, err = h.pixabay.SearchVideos(c.Request.Context(), query, "animation", page)
+	default:
 		hits, err = h.pixabay.SearchImages(c.Request.Context(), query, kind, page)
 	}
 	if err != nil {
@@ -180,6 +185,12 @@ func (h *AssetsHandler) Acquire(c *gin.Context) {
 	if err != nil {
 		<-h.acquireLock
 		c.JSON(http.StatusBadGateway, gin.H{"error": "download failed"})
+		return
+	}
+	if resp.ContentLength > 64<<20 {
+		resp.Body.Close()
+		<-h.acquireLock
+		c.JSON(http.StatusBadRequest, gin.H{"error": "media too large"})
 		return
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 65<<20))

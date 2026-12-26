@@ -46,7 +46,7 @@ export function AssetsPanel() {
         .catch(() => { if (seq.current === mine) setIcons([]); })
         .finally(() => { if (seq.current === mine) setLoading(false); });
     } else {
-      void searchAssets(debounced, segment === "gif" ? "all" : segment)
+      void searchAssets(debounced, segment)
         .then((data) => {
           if (seq.current !== mine) return;
           setAssets(data.assets);
@@ -61,9 +61,19 @@ export function AssetsPanel() {
     if (inserting) return;
     setInserting(asset.id);
     try {
-      const local = await acquireAsset(asset.fullUrl, `${asset.source}-${asset.id}`);
-      if (asset.type === "video") insertAcquiredVideo(local.url, asset.width, asset.height);
-      else insertAcquiredImage(local.url, asset.width, asset.height);
+      // videos embed straight from the pixabay cdn — explicitly allowed by
+      // the api terms ("videos may be embedded directly") and the only
+      // interactive-weight path: even tiny renditions run 10-25MB, far too
+      // heavy for download-on-click. images must be acquired: permanent
+      // hotlinking is forbidden for them, and they're light enough to afford it
+      if (asset.type === "video") {
+        insertAcquiredVideo(asset.fullUrl, asset.width, asset.height);
+      } else if (asset.type === "gif") {
+        insertAcquiredVideo(asset.fullUrl, asset.width, asset.height, true);
+      } else {
+        const local = await acquireAsset(asset.fullUrl, `${asset.source}-${asset.id}`);
+        insertAcquiredImage(local.url, asset.width, asset.height);
+      }
     } finally {
       setInserting(null);
     }

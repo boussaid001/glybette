@@ -130,6 +130,10 @@ export type VideoElement = ElementBase & {
   readonly poster?: string;
   /** Playback state — videos start paused on the editing canvas. */
   readonly playing?: boolean;
+  /** Silence the element — required for autoplay, standard for gifs. */
+  readonly muted?: boolean;
+  /** Restart at the end — the gif vernacular. */
+  readonly loop?: boolean;
   readonly fit: "cover" | "contain";
 };
 

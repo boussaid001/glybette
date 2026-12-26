@@ -60,13 +60,14 @@ type pixabayImageResponse struct {
 type pixabayVideoHit struct {
 	ID   int    `json:"id"`
 	User string `json:"user"`
+	Type string `json:"type"` // film | animation
 	// pixabay nests renditions under videos.{large,medium,small,tiny}
 	Videos map[string]struct {
-		URL    string `json:"url"`
-		Width  int    `json:"width"`
-		Height int    `json:"height"`
+		URL       string `json:"url"`
+		Width     int    `json:"width"`
+		Height    int    `json:"height"`
+		Thumbnail string `json:"thumbnail"`
 	} `json:"videos"`
-	PictureID string `json:"picture_id"` // poster frame id suffix, used to build the cdn thumb
 }
 
 type pixabayVideoResponse struct {
@@ -133,7 +134,7 @@ func (p *PixabayClient) SearchImages(ctx context.Context, query, assetType strin
 
 // SearchVideos queries the video catalog. The medium rendition balances
 // quality against payload for canvas playback.
-func (p *PixabayClient) SearchVideos(ctx context.Context, query string, page int) ([]Asset, error) {
+func (p *PixabayClient) SearchVideos(ctx context.Context, query, videoType string, page int) ([]Asset, error) {
 	if !p.Configured() {
 		return nil, fmt.Errorf("pixabay key not configured")
 	}
@@ -146,6 +147,9 @@ func (p *PixabayClient) SearchVideos(ctx context.Context, query string, page int
 	q.Set("per_page", "24")
 	q.Set("page", fmt.Sprint(page))
 	q.Set("safesearch", "true")
+	if videoType != "" && videoType != "all" {
+		q.Set("video_type", videoType)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://pixabay.com/api/videos/?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
@@ -164,20 +168,31 @@ func (p *PixabayClient) SearchVideos(ctx context.Context, query string, page int
 	}
 	out := make([]Asset, 0, len(decoded.Hits))
 	for _, hit := range decoded.Hits {
-		medium, ok := hit.Videos["medium"]
-		if !ok {
-			medium = hit.Videos["small"]
+		// tiny is the only canvas-viable weight: modern uploads run
+		// 75MB+ even at "small". playback streams progressively, so
+		// 720p-class tiny renders crisp at any plausible element size
+		rendition, ok := hit.Videos["tiny"]
+		if !ok || rendition.URL == "" {
+			rendition = hit.Videos["small"]
 		}
-		if medium.URL == "" {
+		if rendition.URL == "" {
 			continue
+		}
+		kind := "video"
+		if hit.Type == "animation" {
+			kind = "gif"
+		}
+		thumb := rendition.Thumbnail
+		if thumb == "" {
+			thumb = hit.Videos["medium"].Thumbnail
 		}
 		out = append(out, Asset{
 			ID:       fmt.Sprint(hit.ID),
-			Type:     "video",
-			ThumbURL: fmt.Sprintf("https://i.pixabay.com/video/%s.jpg", hit.PictureID),
-			FullURL:  medium.URL,
-			Width:    medium.Width,
-			Height:   medium.Height,
+			Type:     kind,
+			ThumbURL: thumb,
+			FullURL:  rendition.URL,
+			Width:    rendition.Width,
+			Height:   rendition.Height,
 			Author:   hit.User,
 			Source:   "pixabay",
 		})

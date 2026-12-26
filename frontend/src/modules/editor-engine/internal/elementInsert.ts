@@ -133,7 +133,7 @@ export function insertAcquiredImage(url: string, width: number, height: number) 
   } as Parameters<typeof insertElement>[0]);
 }
 
-export function insertAcquiredVideo(url: string, width: number, height: number) {
+export function insertAcquiredVideo(url: string, width: number, height: number, autoplay = false) {
   const doc = useDocumentStore.getState().doc;
   if (!doc) return;
   const maxW = doc.width * 0.6;
@@ -146,7 +146,9 @@ export function insertAcquiredVideo(url: string, width: number, height: number) 
     id: newId(), type: "video",
     ...pos, width: w, height: h,
     rotation: 0, opacity: 1,
-    src: url, fit: "cover", playing: false,
+    // gifs arrive as animation mp4s — autoplaying, muted and looping is the
+    // universal gif vernacular; a regular video starts paused
+    src: url, fit: "cover", playing: autoplay, muted: true, loop: autoplay,
   } as Parameters<typeof insertElement>[0]);
 }
 
