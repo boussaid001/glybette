@@ -334,6 +334,11 @@ func (s *AuthService) SeedAdmin(ctx context.Context) error {
 	if len(s.cfg.AdminPass) < 12 {
 		return errors.New("ADMIN_PASSWORD must be at least 12 characters")
 	}
+	// the legacy documented default leaked with the public repository — it
+	// must be treated as compromised regardless of length, so refuse it
+	if s.cfg.AdminPass == "admin123456789" {
+		return errors.New("ADMIN_PASSWORD is the compromised documented default — rotate it before booting")
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(s.cfg.AdminPass), bcrypt.DefaultCost)
 	if err != nil {
 		return err

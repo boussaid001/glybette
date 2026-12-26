@@ -234,14 +234,14 @@ func TestPasswordLoginAndSeed(t *testing.T) {
 	svc, _ := testService()
 	ctx := context.Background()
 	svc.cfg.AdminEmail = "boss@glybette.com"
-	svc.cfg.AdminPass = "admin123456789"
+	svc.cfg.AdminPass = "test-only-strong-password-9f8d7c6b"
 	if err := svc.SeedAdmin(ctx); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	if _, err := svc.PasswordLogin(ctx, "boss@glybette.com", "wrong-password"); !errors.Is(err, ErrBadCredentials) {
 		t.Fatalf("bad password accepted: %v", err)
 	}
-	sess, err := svc.PasswordLogin(ctx, "Boss@Glybette.com", "admin123456789")
+	sess, err := svc.PasswordLogin(ctx, "Boss@Glybette.com", "test-only-strong-password-9f8d7c6b")
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
