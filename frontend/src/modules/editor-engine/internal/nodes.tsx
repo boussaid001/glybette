@@ -551,10 +551,13 @@ function ExternalIconNode(props: NodeProps<IconElement>) {
   const { element } = props;
   const recolored = useMemo(() => {
     let svg = element.svg ?? "";
-    // iconify strokes/fills ride currentColor — recoloring is a swap;
-    // hard fills get overridden so monochrome sets tint uniformly
+    // multicolor artwork (noto, fluent, openmoji…) keeps its palette —
+    // flattening an illustration to one fill destroys it. monochrome sets
+    // ride currentColor or a single hard fill, both safe to tint
+    const fills = new Set(svg.match(/fill="#[0-9a-fA-F]{3,8}"/g) ?? []);
+    const monochrome = fills.size <= 1;
     svg = svg.replaceAll("currentColor", element.color);
-    if (!svg.includes("currentColor") && element.color) {
+    if (monochrome && element.color) {
       svg = svg.replace(/fill="#[0-9a-fA-F]{3,8}"/g, `fill="${element.color}"`);
     }
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

@@ -113,18 +113,9 @@ func (h *AssetsHandler) SearchIcons(c *gin.Context) {
 		Icons []assets.IconResult `json:"icons"`
 		Total int                 `json:"total"`
 	}
-	cacheKey := []string{"ic2", query, fmt.Sprint(limit), fmt.Sprint(start)}
-	if raw, ok := h.cache.Get(cacheKey...); ok {
-		var cached payload
-		if json.Unmarshal(raw, &cached) == nil {
-			c.JSON(http.StatusOK, cached)
-			return
-		}
-	}
-
-	// local corpus first — instant, unlimited, deterministic pagination.
-	// the rate-limited upstream remains as fallback for the rare query the
-	// warm corpus genuinely lacks
+	// no response caching here, deliberately: the corpus grows as sets warm,
+	// and local search is pure in-memory computation — caching would only
+	// serve stale shallower results while adding nothing
 	icons, total := h.sets.Search(query, limit, start)
 	if total == 0 {
 		upstream, err := h.iconify.SearchIcons(c.Request.Context(), query, limit, 0)
@@ -135,11 +126,7 @@ func (h *AssetsHandler) SearchIcons(c *gin.Context) {
 		icons = upstream
 		total = len(upstream)
 	}
-	out := payload{Icons: icons, Total: total}
-	if raw, merr := json.Marshal(out); merr == nil {
-		h.cache.Set(raw, cacheKey...)
-	}
-	c.JSON(http.StatusOK, out)
+	c.JSON(http.StatusOK, payload{Icons: icons, Total: total})
 }
 
 func (h *AssetsHandler) IconSVG(c *gin.Context) {

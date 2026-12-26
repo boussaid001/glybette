@@ -111,7 +111,7 @@ func (s *IconSetStore) fetchAndParse(ctx context.Context, prefix string) (*iconS
 		if err != nil {
 			return nil, err
 		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, 24<<20))
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 160<<20))
 		resp.Body.Close()
 		if resp.StatusCode == http.StatusNotFound {
 			// genuine 404 — the set does not exist, negative-cache it.
@@ -135,7 +135,10 @@ func (s *IconSetStore) fetchAndParse(ctx context.Context, prefix string) (*iconS
 
 	var decoded iconSetJSON
 	if err := json.Unmarshal(raw, &decoded); err != nil {
-		return nil, err
+		// corrupt disk artifact — remove it so the next load re-downloads
+		// cleanly instead of failing on the same poisoned bytes forever
+		_ = os.Remove(path)
+		return nil, fmt.Errorf("icon set cache corrupt, cleared for redownload")
 	}
 	set := &iconSet{
 		Width:   decoded.Width,
@@ -236,11 +239,55 @@ func (s *IconSetStore) BatchSVG(ctx context.Context, fullNames []string) map[str
 // deterministically. Ranking: exact names first, then prefixes, then
 // substring matches, round-robin interleaved across sets so one large
 // family can't flood the grid and users see style variety immediately.
+// querySynonyms bridges the vocabulary gap between ui naming (home,
+// settings) and artwork naming (house, gear) — the colorful illustrated
+// sets use everyday nouns, and without expansion the most vibrant results
+// never surface for the words users actually type.
+var querySynonyms = map[string][]string{
+	"home": {"house"}, "house": {"home"},
+	"settings": {"gear", "cog"}, "gear": {"settings", "cog"}, "cog": {"gear", "settings"},
+	"user": {"person", "bust"}, "person": {"user"}, "people": {"family", "group"},
+	"mail": {"envelope", "e-mail"}, "email": {"envelope", "e-mail"}, "envelope": {"mail"},
+	"search": {"magnifying"}, "trash": {"wastebasket", "bin"}, "delete": {"cross", "wastebasket"},
+	"edit": {"pencil", "pen"}, "write": {"pencil", "memo"},
+	"love": {"heart"}, "like": {"thumbs", "heart"}, "heart": {"love"},
+	"lock": {"padlock", "locked"}, "unlock": {"open"}, "padlock": {"lock"},
+	"image": {"picture", "framed"}, "photo": {"camera", "picture"}, "picture": {"image", "framed"},
+	"video": {"film", "movie"}, "film": {"movie", "video"}, "movie": {"film"},
+	"phone": {"telephone", "mobile"}, "mobile": {"phone", "telephone"},
+	"money": {"dollar", "banknote", "cash"}, "cash": {"banknote", "money"},
+	"cart": {"shopping", "trolley"}, "shop": {"shopping", "store"}, "shopping": {"cart"},
+	"gift": {"present"}, "fire": {"flame"}, "car": {"automobile"}, "automobile": {"car"},
+	"plane": {"airplane", "flight"}, "airplane": {"plane"}, "flight": {"airplane"},
+	"bulb": {"light", "idea"}, "idea": {"bulb", "light"}, "light": {"bulb"},
+	"time": {"clock", "watch"}, "clock": {"time"}, "timer": {"stopwatch"},
+	"chat": {"speech", "bubble", "message"}, "message": {"speech", "chat"}, "comment": {"speech"},
+	"music": {"musical", "note"}, "sound": {"speaker", "volume"}, "volume": {"speaker"},
+	"wifi": {"wireless"}, "security": {"shield", "lock"}, "shield": {"security"},
+	"warning": {"caution", "alert"}, "alert": {"bell", "warning"}, "notification": {"bell"},
+	"book": {"books", "open-book"}, "school": {"graduation"}, "work": {"briefcase"}, "job": {"briefcase"},
+	"food": {"pizza", "fork"}, "drink": {"cup", "beverage"}, "coffee": {"hot-beverage"},
+	"flower": {"blossom", "rose"}, "tree": {"evergreen", "palm"}, "cat": {"kitty"}, "dog": {"puppy"},
+	"star": {"glowing"}, "sun": {"sunny"}, "moon": {"crescent"}, "cloud": {"cloudy"},
+	"rain": {"umbrella", "rainy"}, "snow": {"snowflake", "snowman"},
+}
+
+func expandQuery(q string) []string {
+	terms := []string{q}
+	for key, values := range querySynonyms {
+		if key == q {
+			terms = append(terms, values...)
+		}
+	}
+	return terms
+}
+
 func (s *IconSetStore) Search(query string, limit, offset int) ([]IconResult, int) {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" || limit <= 0 {
 		return nil, 0
 	}
+	terms := expandQuery(q)
 	s.mu.Lock()
 	corpus := make(map[string]*iconSet, len(s.sets))
 	for prefix, set := range s.sets {
@@ -269,15 +316,37 @@ func (s *IconSetStore) Search(query string, limit, offset int) ([]IconResult, in
 		return prefixes[i] < prefixes[j]
 	})
 
-	rank := func(name string) int {
-		switch {
-		case name == q:
-			return 0
-		case strings.HasPrefix(name, q):
-			return 1
-		default:
-			return 2
+	matchesAny := func(name string) bool {
+		for _, t := range terms {
+			if strings.Contains(name, t) {
+				return true
+			}
 		}
+		return false
+	}
+	// tiered ranking across the expanded terms: exact matches of the query
+	// or a synonym always beat partial ones, so 'house' never loses to
+	// 'derelict-house' just because it sorts later alphabetically
+	rank := func(name string) int {
+		best := 5
+		for _, t := range terms {
+			tier := 5
+			switch {
+			case name == t:
+				tier = 1
+			case strings.HasPrefix(name, t):
+				tier = 2
+			case strings.Contains(name, t):
+				tier = 3
+			}
+			if t == q && tier < 5 {
+				tier-- // the literal query outranks synonyms at every level
+			}
+			if tier < best {
+				best = tier
+			}
+		}
+		return best
 	}
 
 	type setMatches struct {
@@ -289,12 +358,12 @@ func (s *IconSetStore) Search(query string, limit, offset int) ([]IconResult, in
 		set := corpus[prefix]
 		var matches []string
 		for name := range set.Icons {
-			if strings.Contains(name, q) {
+			if matchesAny(name) {
 				matches = append(matches, name)
 			}
 		}
 		for alias := range set.Aliases {
-			if strings.Contains(alias, q) {
+			if matchesAny(alias) {
 				matches = append(matches, alias)
 			}
 		}
@@ -350,9 +419,15 @@ func (s *IconSetStore) PreWarm(prefixes []string) {
 	}
 }
 
-// PopularSets — the families that dominate iconify search results.
+// PopularSets — ordering doubles as visual curation: the round-robin
+// interleaver walks this list, so the colorful illustrated families lead
+// and the monochrome ui sets fill in depth. noto/fluent-emoji-flat/openmoji/
+// twemoji are full-color artwork; flat-color-icons and icon-park-twotone are
+// color ui icons — together they keep the first rows of any query vibrant.
 var PopularSets = []string{
-	"mdi", "tabler", "lucide", "heroicons", "ph", "ic", "ri", "bx",
-	"carbon", "solar", "fa6-solid", "material-symbols", "ion", "feather",
-	"bi", "clarity", "majesticons", "mingcute", "circum", "hugeicons",
+	"noto", "flat-color-icons", "mdi", "fluent-emoji-flat", "icon-park-twotone",
+	"twemoji", "lucide", "tabler", "openmoji", "material-symbols", "solar",
+	"heroicons", "emojidex", "carbon", "fa6-solid", "ion", "feather", "bi",
+	"clarity", "majesticons", "mingcute", "circum", "hugeicons", "fxemoji",
+	"ph", "ic", "ri", "bx", "logos",
 }
