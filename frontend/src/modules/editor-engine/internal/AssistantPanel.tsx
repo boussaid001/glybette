@@ -6,8 +6,8 @@ type Msg = {
   id: number;
   role: "user" | "assistant";
   text: string;
-  action?: AssistantAction;
-  actionState?: "pending" | "applied" | "denied";
+  action?: AssistantAction | undefined;
+  actionState?: "pending" | "applied" | "denied" | undefined;
 };
 
 type UiState = "mini" | "panel";

@@ -8,21 +8,21 @@ import {
   addElement, insertPage, setPageBackground, newId,
   PRESENTATION_WIDTH, PRESENTATION_HEIGHT,
 } from "@core/document";
-import type { Document, Element as DocElement, SlidePage } from "@core/document";
+import type { PresentationDocument as Document, Element as DocElement, SlidePage } from "@core/document";
 import { FAMILY_LAYOUTS, THEMES } from "@core/document/templateFamilies";
 import { restyleDocument } from "@core/document/restyle";
 
 export type AssistantAction = {
   /** human summary shown on the confirm card */
   label: string;
-  detail?: string;
+  detail?: string | undefined;
   /** the mutation — runs only when the user confirms */
   apply: (doc: Document, activePageId: string | null) => Document;
 };
 
 export type AssistantReply = {
   text: string;
-  action?: AssistantAction;
+  action?: AssistantAction | undefined;
 };
 
 const norm = (s: string) => s.toLowerCase().trim();

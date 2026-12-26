@@ -28,6 +28,7 @@ export function SlideCanvas({
 }: {
   onEditText: (element: Element) => void;
   onContextMenu: (screenX: number, screenY: number, elementId: string | null) => void;
+  editingTextId: string | null;
 }) {
   const { ref, size } = useResizeObserver<HTMLDivElement>();
   const camera = useCameraStore((s) => s.camera);
