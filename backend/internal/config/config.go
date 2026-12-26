@@ -8,6 +8,34 @@ import (
 	"time"
 )
 
+
+// loadDotEnv reads KEY=VALUE pairs from a .env file in the working
+// directory when present. Real environment variables always win, so
+// container-injected configuration is never overridden by the file.
+func loadDotEnv() {
+	data, err := os.ReadFile(".env")
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.TrimSpace(value)
+		value = strings.Trim(value, `"'`)
+		if key == "" || os.Getenv(key) != "" {
+			continue
+		}
+		os.Setenv(key, value)
+	}
+}
+
 // Config carries every runtime knob. Secrets arrive only via the
 // environment — nothing sensitive is ever committed to the repository.
 type Config struct {
@@ -75,6 +103,7 @@ func list(key string) []string {
 
 // Load reads the environment and validates the minimum safe surface.
 func Load() (*Config, error) {
+	loadDotEnv()
 	cfg := &Config{
 		Port:         envInt("PORT", 8080),
 		Env:          env("APP_ENV", "development"),

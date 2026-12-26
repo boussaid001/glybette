@@ -3,6 +3,7 @@
 package service
 
 import (
+	"log"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -131,6 +132,7 @@ func (s *AuthService) RequestCode(ctx context.Context, email string) error {
 	subject := fmt.Sprintf("%s is your Glybette sign-in code", code)
 	if err := s.mailer.Send(ctx, email, subject,
 		mail.OTPEmail(code, email, s.cfg.AppURL)); err != nil {
+		log.Printf("otp mail to %s: %v", email, err)
 		s.otps.Delete(ctx, challenge.ID)
 		return ErrMailFailed
 	}
