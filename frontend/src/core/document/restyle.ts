@@ -63,7 +63,9 @@ export function restyleDocument(doc: PresentationDocument, target: TemplateTheme
       const paperDark = target.dark;
       const next: SlidePage = {
         ...page,
-        background: mapColor(page.background),
+        // the page canvas always becomes the target canvas — role-guessing
+        // white as ink (Bold color) must never yield a light "dark" slide
+        background: target.bg,
         elements: page.elements.map((el) => {
           switch (el.type) {
             case "text":

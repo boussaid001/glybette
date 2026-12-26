@@ -15,6 +15,7 @@ import {
 } from "@core/document";
 import type { Element as DocElement, TextElement } from "@core/document";
 import { ContextMenu } from "./ContextMenu";
+import { AssistantPanel } from "./AssistantPanel";
 import type { ContextMenuAction } from "./ContextMenu";
 import { useCameraStore } from "./cameraStore";
 import { useDocumentStore } from "./documentStore";
@@ -817,6 +818,7 @@ export function EditorWorkspace({
           }}
         />
       )}
+      <AssistantPanel />
       {shareOpen && (
         <ShareDialog
           shareToken={initialShareToken}
