@@ -669,6 +669,7 @@ export function EditorWorkspace({
           <SlideCanvas
             onEditText={(el) => setEditing(el.id)}
             onContextMenu={(x, y, elementId) => setMenu({ x, y, elementId })}
+            editingTextId={editing}
           />
           <PresenceOverlayHost />
           <FloatingToolbar />
@@ -859,8 +860,18 @@ function TextEditorOverlay({
     el.select();
   }, []);
 
-  const x = (element.x - camera.centerX) * camera.zoom + camera.viewportWidth / 2;
-  const y = (element.y - camera.centerY) * camera.zoom + camera.viewportHeight / 2;
+  // the textarea's own padding (2px 4px) and border (1.5px) push its text
+  // right and down — shifting the box by the same amount lands the glyphs
+  // exactly where the canvas drew them, so editing feels inplace, not overlaid
+  const insetX = 4 + 1.5;
+  const insetY = 2 + 1.5;
+  const x = (element.x - camera.centerX) * camera.zoom + camera.viewportWidth / 2 - insetX;
+  const y = (element.y - camera.centerY) * camera.zoom + camera.viewportHeight / 2 - insetY;
+
+  const decorations = [
+    element.underline ? "underline" : "",
+    element.strikethrough ? "line-through" : "",
+  ].filter(Boolean).join(" ");
 
   return (
     <textarea
@@ -874,9 +885,14 @@ function TextEditorOverlay({
         fontSize: element.fontSize * camera.zoom,
         fontFamily: element.fontFamily,
         fontWeight: element.fontWeight,
+        fontStyle: element.italic ? "italic" : undefined,
+        letterSpacing: (element.letterSpacing ?? 0) * camera.zoom,
+        textDecoration: decorations || undefined,
         color: element.color,
         textAlign: element.align,
         lineHeight: element.lineHeight,
+        transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
+        transformOrigin: `${insetX}px ${insetY}px`,
       }}
       value={value}
       onChange={(e) => setValue(e.target.value)}

@@ -24,6 +24,7 @@ type Guides = { verticals: number[]; horizontals: number[] };
 export function SlideCanvas({
   onEditText,
   onContextMenu,
+  editingTextId,
 }: {
   onEditText: (element: Element) => void;
   onContextMenu: (screenX: number, screenY: number, elementId: string | null) => void;
@@ -44,6 +45,7 @@ export function SlideCanvas({
   const [marquee, setMarquee] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [guides, setGuides] = useState<Guides>({ verticals: [], horizontals: [] });
   const nodeRefs = useRef(new Map<string, Konva.Node>());
+  const stageRef = useRef<Konva.Stage | null>(null);
   const dragStart = useRef(new Map<string, { x: number; y: number }>());
   const trRef = useRef<Konva.Transformer>(null);
   const fittedFor = useRef<string | null>(null);
@@ -291,9 +293,25 @@ export function SlideCanvas({
     : { fill: page.background };
 
   return (
-    <div ref={ref} className="ed-canvas">
+    <div
+      ref={ref}
+      className="ed-canvas"
+      onDoubleClick={(e) => {
+        const stage = stageRef.current;
+        if (!stage || !page) return;
+        const box = stage.container().getBoundingClientRect();
+        const point = { x: e.clientX - box.left, y: e.clientY - box.top };
+        const node = stage.getIntersection(point);
+        if (!node) return;
+        const id = findElementIdByNode(node);
+        if (!id) return;
+        const el = page.elements.find((candidate) => candidate.id === id);
+        if (el?.type === "text") onEditText(el);
+      }}
+    >
       {size.width > 0 && size.height > 0 && (
         <Stage
+          ref={stageRef}
           width={size.width}
           height={size.height}
           onWheel={handleWheel}
@@ -335,6 +353,7 @@ export function SlideCanvas({
                       key={el.id}
                       {...sharedProps}
                       element={el}
+                      hidden={el.id === editingTextId}
                       onDblClick={() => onEditText(el)}
                     />
                   );

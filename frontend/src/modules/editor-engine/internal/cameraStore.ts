@@ -24,3 +24,8 @@ export const useCameraStore = create<CameraStoreState>()((set) => ({
   zoomAtPoint: (anchor, factor) =>
     set((state) => ({ camera: zoomAt(state.camera, anchor, factor) })),
 }))
+
+// Dev/test hook — lets E2E harnesses convert between world and screen space.
+if (import.meta.env.DEV && typeof window !== "undefined") {
+  (window as unknown as { __cameraStore: typeof useCameraStore }).__cameraStore = useCameraStore
+}

@@ -33,6 +33,7 @@ type NodeProps<E extends Element> = {
   onDragEndNode: (node: Konva.Node) => void;
   onDblClick?: () => void;
   nodeRef?: (node: Konva.Node | null) => void;
+  hidden?: boolean;
 };
 
 function finishTransform<E extends Element>(node: Konva.Node, onChange: (patch: Partial<E>) => void) {
@@ -60,6 +61,7 @@ function Shell<E extends Element>({
   onDragEndNode,
   onDblClick,
   nodeRef,
+  hidden,
   children,
   finishTransform: customFinish,
 }: NodeProps<E> & {
@@ -77,6 +79,7 @@ function Shell<E extends Element>({
       height={element.height}
       rotation={element.rotation}
       opacity={element.opacity}
+      visible={!hidden}
       draggable={draggable}
       listening={!element.locked}
       onClick={(e) => onSelect(e.evt.shiftKey)}
