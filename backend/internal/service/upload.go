@@ -31,7 +31,13 @@ var allowedMimes = map[string]string{
 	"image/webp":    ".webp",
 	"image/gif":     ".gif",
 	"image/svg+xml": ".svg",
+	"video/mp4":     ".mp4",
+	"video/webm":    ".webm",
 }
+
+// maxAssetBytes caps remotely-acquired media — videos legitimately exceed
+// the interactive-upload ceiling, so acquisition gets its own bound.
+const maxAssetBytes = 64 << 20 // 64 MiB
 
 // UploadService owns media bytes on disk plus their metadata rows. The dir
 // is flat — random names carry no user-controlled path segments.
@@ -95,6 +101,52 @@ func (s *UploadService) Store(ctx context.Context, ownerID, filename string, fil
 	return u, nil
 }
 
+// StoreBytes persists already-downloaded bytes — the asset-acquisition path,
+// where media arrives from an upstream catalog rather than a multipart form.
+// Idempotent by caller convention; validation mirrors Store.
+func (s *UploadService) StoreBytes(ctx context.Context, ownerID, filename string, data []byte) (*domain.Upload, error) {
+	if len(data) == 0 {
+		return nil, ErrUploadType
+	}
+	if len(data) > maxAssetBytes {
+		return nil, ErrUploadTooLarge
+	}
+	head := data
+	if len(head) > 512 {
+		head = head[:512]
+	}
+	mime := detectMime(head, filename)
+	ext, ok := allowedMimes[mime]
+	if !ok {
+		return nil, ErrUploadType
+	}
+
+	id := newID() + newID()
+	path := filepath.Join(s.dir, id+ext)
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
+	if err != nil {
+		return nil, err
+	}
+	defer out.Close()
+	if _, err := out.Write(data); err != nil {
+		os.Remove(path)
+		return nil, err
+	}
+
+	u := &domain.Upload{
+		ID:       id + ext,
+		OwnerID:  ownerID,
+		Filename: sanitizeFilename(filename),
+		Mime:     mime,
+		Size:     int64(len(data)),
+	}
+	if err := s.uploads.CreateUpload(ctx, u); err != nil {
+		os.Remove(path)
+		return nil, err
+	}
+	return u, nil
+}
+
 // List returns the owner's uploads, newest first.
 func (s *UploadService) List(ctx context.Context, ownerID string) ([]domain.Upload, error) {
 	return s.uploads.UploadsByOwner(ctx, ownerID, 200)
@@ -136,6 +188,12 @@ func detectMime(head []byte, filename string) string {
 	}
 	if len(head) >= 6 && (string(head[:6]) == "GIF87a" || string(head[:6]) == "GIF89a") {
 		return "image/gif"
+	}
+	if len(head) >= 12 && string(head[4:8]) == "ftyp" {
+		return "video/mp4"
+	}
+	if len(head) >= 4 && head[0] == 0x1a && head[1] == 0x45 && head[2] == 0xdf && head[3] == 0xa3 {
+		return "video/webm"
 	}
 	if len(head) >= 12 && string(head[:4]) == "RIFF" && string(head[8:12]) == "WEBP" {
 		return "image/webp"

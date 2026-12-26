@@ -4,6 +4,7 @@ import type { ShapeKind, TextElement } from "@core/document";
 import { useDocumentStore } from "./documentStore";
 import { UploadsPanel } from "./UploadsPanel";
 import { ElementsExtras } from "./ElementsPanelContent";
+import { AssetsPanel } from "./AssetsPanel";
 import { TemplatesPanel } from "./TemplatesPanel";
 import type { UploadsApi } from "./UploadsPanel";
 import { BrandPanel } from "./BrandPanel";
@@ -129,7 +130,8 @@ function insertText(preset: (typeof TEXT_PRESETS)[number]) {
 function ElementsPanel() {
   return (
     <div className="ed-panel-list">
-      <p className="ed-panel-hint">Shapes drop into the slide center, ready to move and restyle.</p>
+      <AssetsPanel />
+      <div className="ed-panel-section">Shapes</div>
       <div className="ed-shapes-grid">
         {SHAPE_PRESETS.map((preset) => (
           <button

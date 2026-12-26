@@ -8,6 +8,7 @@ import (
 	"glybette.com/backend/internal/config"
 	"glybette.com/backend/internal/domain"
 	"glybette.com/backend/internal/service"
+	"glybette.com/backend/internal/service/assets"
 	"glybette.com/backend/internal/token"
 	"glybette.com/backend/internal/transport/http/handlers"
 	mw "glybette.com/backend/internal/transport/http/middleware"
@@ -30,6 +31,16 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 	ch := handlers.NewCommentHandler(comments)
 	co := handlers.NewCollabHandler(collabs)
 	fh := handlers.NewFontsHandler(service.NewFontService())
+	assetCache, cacheErr := assets.NewCache(cfg.UploadDir + "/../asset-cache")
+	var ah *handlers.AssetsHandler
+	if cacheErr == nil {
+		ah = handlers.NewAssetsHandler(
+			assets.NewPixabayClient(cfg.PixabayKey),
+			assets.NewIconifyClient(cfg.IconifyURL),
+			assetCache,
+			uploads,
+		)
+	}
 	hub := handlers.NewCollabHub()
 	parseAccess := func(raw string) (string, error) {
 		claims, err := issuer.Parse(raw)
@@ -94,6 +105,12 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			authed.DELETE("/documents/:id/comments/:commentId", ch.Delete)
 			authed.GET("/brand-kit", bh.Get)
 			authed.PUT("/brand-kit", bh.Put)
+			if ah != nil {
+				authed.GET("/assets/search", ah.Search)
+				authed.GET("/assets/icons/search", ah.SearchIcons)
+				authed.GET("/assets/icons/svg/:prefix/:name", ah.IconSVG)
+				authed.POST("/assets/acquire", ah.Acquire)
+			}
 			authed.GET("/documents/shared-with-me", co.SharedWithMe)
 			authed.GET("/documents/:id/collaborators", co.List)
 			authed.DELETE("/documents/:id/collaborators/:userId", co.Remove)

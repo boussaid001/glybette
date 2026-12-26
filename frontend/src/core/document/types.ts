@@ -84,6 +84,8 @@ export type IconElement = ElementBase & {
   /** Key into the bundled icon set. */
   readonly icon: string;
   readonly color: string;
+  /** Raw svg markup for external (iconify) icons — recolored at render. */
+  readonly svg?: string;
 };
 
 export type LineElement = ElementBase & {
@@ -120,7 +122,18 @@ export type QrElement = ElementBase & {
   readonly background: string;
 };
 
-export type Element = TextElement | ShapeElement | ImageElement | IconElement | LineElement | TableElement | ChartElement | QrElement;
+export type VideoElement = ElementBase & {
+  readonly type: "video";
+  /** Local media url — acquisition downloads bytes server-side first. */
+  readonly src: string;
+  /** Poster frame rendered in export + static contexts. */
+  readonly poster?: string;
+  /** Playback state — videos start paused on the editing canvas. */
+  readonly playing?: boolean;
+  readonly fit: "cover" | "contain";
+};
+
+export type Element = TextElement | ShapeElement | ImageElement | IconElement | LineElement | TableElement | ChartElement | QrElement | VideoElement;
 
 export type SlidePage = {
   readonly id: string;

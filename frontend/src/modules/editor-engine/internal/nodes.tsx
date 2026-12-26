@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import KonvaLib from "konva";
 import { Ellipse, Image as KonvaImage, Line, Rect, RegularPolygon, Text, Group, Path , Star} from "react-konva";
 import type Konva from "konva";
@@ -13,8 +13,10 @@ import type {
   ShapeElement,
   TableElement,
   TextElement,
+  VideoElement,
 } from "@core/document";
 import { useImageEl } from "./useImageEl";
+import { useVideoEl, useLayerPump } from "./useVideoEl";
 import { ICON_PATHS } from "./icons";
 
 /**
@@ -522,6 +524,8 @@ export function MiscNode(props: NodeProps<Exclude<Element, TextElement | ShapeEl
       return <ChartNode {...props} element={props.element} />;
     case "qr":
       return <QrNode {...props} element={props.element} />;
+    case "video":
+      return <VideoNode {...props} element={props.element} />;
     default:
       return null;
   }
@@ -529,12 +533,83 @@ export function MiscNode(props: NodeProps<Exclude<Element, TextElement | ShapeEl
 
 function IconNode(props: NodeProps<IconElement>) {
   const { element } = props;
+  if (element.svg) return <ExternalIconNode {...props} />;
   const path = ICON_PATHS[element.icon] ?? ICON_PATHS["star"]!;
   const scale = Math.min(element.width, element.height) / 24;
   return (
     <Shell {...props} hitPlate>
       <Group scaleX={scale} scaleY={scale}>
         <Path data={path} stroke={element.color} strokeWidth={2} lineCap="round" lineJoin="round" />
+      </Group>
+    </Shell>
+  );
+}
+
+/** Recolors iconify svg markup and rasterizes it through the image cache —
+ *  vector source means any export resolution stays crisp. */
+function ExternalIconNode(props: NodeProps<IconElement>) {
+  const { element } = props;
+  const recolored = useMemo(() => {
+    let svg = element.svg ?? "";
+    // iconify strokes/fills ride currentColor — recoloring is a swap;
+    // hard fills get overridden so monochrome sets tint uniformly
+    svg = svg.replaceAll("currentColor", element.color);
+    if (!svg.includes("currentColor") && element.color) {
+      svg = svg.replace(/fill="#[0-9a-fA-F]{3,8}"/g, `fill="${element.color}"`);
+    }
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }, [element.svg, element.color]);
+  const img = useImageEl(recolored);
+  return (
+    <Shell {...props} hitPlate>
+      {img && <KonvaImage image={img} width={element.width} height={element.height} listening={false} />}
+    </Shell>
+  );
+}
+
+/** Video on canvas — the html element feeds Konva.Image; a raf pump redraws
+ *  the layer while playing so frames advance. Paused shows the current frame. */
+function VideoNode(props: NodeProps<VideoElement>) {
+  const { element } = props;
+  const video = useVideoEl(element.src);
+  const [konvaNode, setKonvaNode] = useState<{ getLayer(): import("konva/lib/Layer").Layer | null } | null>(null);
+  const playing = Boolean(element.playing);
+
+  useEffect(() => {
+    if (!video) return;
+    if (playing) void video.play().catch(() => undefined);
+    else video.pause();
+  }, [video, playing]);
+
+  const getNode = useCallback(() => konvaNode, [konvaNode]);
+  useLayerPump(playing && Boolean(video), getNode);
+
+  // cover-fit crop math mirrors image rendering so videos frame consistently
+  let drawW = element.width;
+  let drawH = element.height;
+  let dx = 0;
+  let dy = 0;
+  if (video && video.videoWidth > 0) {
+    const scale = Math.max(element.width / video.videoWidth, element.height / video.videoHeight);
+    drawW = video.videoWidth * scale;
+    drawH = video.videoHeight * scale;
+    dx = (element.width - drawW) / 2;
+    dy = (element.height - drawH) / 2;
+  }
+  return (
+    <Shell {...props} hitPlate>
+      <Group clipX={0} clipY={0} clipWidth={element.width} clipHeight={element.height}>
+        {video && (
+          <KonvaImage
+            ref={(n) => setKonvaNode((cur) => cur ?? (n as never))}
+            image={video}
+            x={dx}
+            y={dy}
+            width={drawW}
+            height={drawH}
+            listening={false}
+          />
+        )}
       </Group>
     </Shell>
   );

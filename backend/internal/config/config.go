@@ -65,6 +65,8 @@ type Config struct {
 	GoogleSecret string
 	GitHubID     string
 	GitHubSecret string
+	PixabayKey   string
+	IconifyURL   string
 }
 
 func env(key, fallback string) string {
@@ -130,6 +132,8 @@ func Load() (*Config, error) {
 		GitHubSecret: os.Getenv("GITHUB_CLIENT_SECRET"),
 		AdminEmail:   strings.ToLower(os.Getenv("ADMIN_EMAIL")),
 		AdminPass:    os.Getenv("ADMIN_PASSWORD"),
+		PixabayKey:   os.Getenv("PIXABAY_API_KEY"),
+		IconifyURL:   os.Getenv("ICONIFY_BASE_URL"),
 	}
 
 	admins := list("ADMIN_EMAILS")

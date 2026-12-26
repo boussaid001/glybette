@@ -1,0 +1,216 @@
+package handlers
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"glybette.com/backend/internal/service"
+	mw "glybette.com/backend/internal/transport/http/middleware"
+	"glybette.com/backend/internal/service/assets"
+)
+
+// AssetsHandler exposes the media catalogs. Search responses are cached 24h
+// (a Pixabay terms requirement and a quota shield); acquisition downloads the
+// bytes into local storage so canvas rendering and exports never depend on
+// external CDN uptime — Pixabay's no-permanent-hotlinking rule made flesh.
+type AssetsHandler struct {
+	pixabay *assets.PixabayClient
+	iconify *assets.IconifyClient
+	cache   *assets.Cache
+	uploads *service.UploadService
+	client  *http.Client
+	// dedup map: source-url hash -> local media id, so re-inserting the same
+	// asset never downloads twice
+	acquired    map[string]string
+	acquireLock chan struct{}
+}
+
+func NewAssetsHandler(pixabay *assets.PixabayClient, iconify *assets.IconifyClient, cache *assets.Cache, uploads *service.UploadService) *AssetsHandler {
+	return &AssetsHandler{
+		pixabay:     pixabay,
+		iconify:     iconify,
+		cache:       cache,
+		uploads:     uploads,
+		client:      &http.Client{Timeout: 30 * time.Second},
+		acquired:    map[string]string{},
+		acquireLock: make(chan struct{}, 1),
+	}
+}
+
+func (h *AssetsHandler) Search(c *gin.Context) {
+	query := strings.TrimSpace(c.Query("q"))
+	kind := c.DefaultQuery("type", "all")
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if query == "" {
+		// curated landing rows — real queries against popular categories,
+		// themselves cached, so the empty state costs nothing upstream
+		query = map[string]string{
+			"photo": "nature", "illustration": "background", "vector": "ornament",
+			"gif": "animation", "video": "nature", "all": "background",
+		}[kind]
+		if query == "" {
+			query = "background"
+		}
+	}
+	if !h.pixabay.Configured() {
+		c.JSON(http.StatusOK, gin.H{"assets": []assets.Asset{}, "configured": false})
+		return
+	}
+
+	cacheKey := []string{"px", kind, query, fmt.Sprint(page)}
+	if raw, ok := h.cache.Get(cacheKey...); ok {
+		var hits []assets.Asset
+		if json.Unmarshal(raw, &hits) == nil {
+			c.JSON(http.StatusOK, gin.H{"assets": hits, "configured": true})
+			return
+		}
+	}
+
+	var hits []assets.Asset
+	var err error
+	if kind == "video" {
+		hits, err = h.pixabay.SearchVideos(c.Request.Context(), query, page)
+	} else {
+		hits, err = h.pixabay.SearchImages(c.Request.Context(), query, kind, page)
+	}
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "catalog unreachable"})
+		return
+	}
+	if raw, merr := json.Marshal(hits); merr == nil {
+		h.cache.Set(raw, cacheKey...)
+	}
+	c.JSON(http.StatusOK, gin.H{"assets": hits, "configured": true})
+}
+
+func (h *AssetsHandler) SearchIcons(c *gin.Context) {
+	query := strings.TrimSpace(c.Query("q"))
+	if query == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "query required"})
+		return
+	}
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "48"))
+
+	cacheKey := []string{"ic", query, fmt.Sprint(limit)}
+	if raw, ok := h.cache.Get(cacheKey...); ok {
+		var icons []assets.IconResult
+		if json.Unmarshal(raw, &icons) == nil {
+			c.JSON(http.StatusOK, gin.H{"icons": icons})
+			return
+		}
+	}
+	icons, err := h.iconify.SearchIcons(c.Request.Context(), query, limit)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "icon catalog unreachable"})
+		return
+	}
+	if raw, merr := json.Marshal(icons); merr == nil {
+		h.cache.Set(raw, cacheKey...)
+	}
+	c.JSON(http.StatusOK, gin.H{"icons": icons})
+}
+
+func (h *AssetsHandler) IconSVG(c *gin.Context) {
+	body, err := h.iconify.IconSVG(c.Request.Context(), c.Param("prefix"), c.Param("name"))
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "icon unreachable"})
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=86400")
+	c.Data(http.StatusOK, "image/svg+xml", body)
+}
+
+func filepathExt(p string) string {
+	if i := strings.LastIndex(p, "."); i >= 0 && len(p)-i <= 6 {
+		return p[i:]
+	}
+	return ""
+}
+
+// Acquire downloads an upstream asset into local storage — the moment a user
+// actually places it in a design. Idempotent per URL: re-inserts reuse the
+// stored copy, so heavy media crosses the network once ever.
+func (h *AssetsHandler) Acquire(c *gin.Context) {
+	var body struct {
+		URL  string `json:"url"`
+		Name string `json:"name"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.URL == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "url required"})
+		return
+	}
+	parsed, err := url.Parse(body.URL)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid url"})
+		return
+	}
+	// upstream allowlist — acquisition is a server-side fetch, so the host
+	// set is pinned to the catalogs we integrate rather than open-proxying
+	host := strings.ToLower(parsed.Hostname())
+	allowed := strings.HasSuffix(host, "pixabay.com") ||
+		strings.HasSuffix(host, "pximg.net") ||
+		strings.HasSuffix(host, "iconify.design") ||
+		strings.HasSuffix(host, "cdn.pixabay.com")
+	if !allowed {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "host not acquirable"})
+		return
+	}
+
+	sum := sha256.Sum256([]byte(body.URL))
+	key := hex.EncodeToString(sum[:16])
+
+	h.acquireLock <- struct{}{}
+	if existing, ok := h.acquired[key]; ok {
+		<-h.acquireLock
+		c.JSON(http.StatusOK, gin.H{"id": existing, "url": "/api/v1/media/" + existing})
+		return
+	}
+
+	resp, err := h.client.Get(body.URL) //nolint:bodyclose — closed below
+	if err != nil {
+		<-h.acquireLock
+		c.JSON(http.StatusBadGateway, gin.H{"error": "download failed"})
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 65<<20))
+	resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK {
+		<-h.acquireLock
+		c.JSON(http.StatusBadGateway, gin.H{"error": "download failed"})
+		return
+	}
+
+	owner := ""
+	if raw, ok := c.Get("claims"); ok {
+		if claims, ok := raw.(*mw.Claims); ok {
+			owner = claims.UserID
+		}
+	}
+	name := body.Name
+	if name == "" {
+		name = "asset"
+	}
+	// mime verification leans on the filename for formats without magic bytes
+	// (svg) — carry the upstream extension across when the caller didn't
+	if ext := strings.ToLower(filepathExt(parsed.Path)); ext != "" && !strings.HasSuffix(strings.ToLower(name), ext) {
+		name += ext
+	}
+	stored, err := h.uploads.StoreBytes(c.Request.Context(), owner, name, data)
+	<-h.acquireLock
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "unsupported media bytes"})
+		return
+	}
+	h.acquired[key] = stored.ID
+	c.JSON(http.StatusOK, gin.H{"id": stored.ID, "url": "/api/v1/media/" + stored.ID})
+}

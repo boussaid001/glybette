@@ -110,3 +110,55 @@ export function insertQr(content: string) {
     content, foreground: "#17171c", background: "#ffffff",
   } as QrElement);
 }
+
+/* ---- asset catalog inserts — bytes are already local: acquisition
+   downloaded them server-side before insertion, so these behave exactly
+   like user uploads across sync, persistence and export ---- */
+
+export function insertAcquiredImage(url: string, width: number, height: number) {
+  const doc = useDocumentStore.getState().doc;
+  if (!doc) return;
+  // fit inside 60% of the canvas preserving aspect
+  const maxW = doc.width * 0.6;
+  const maxH = doc.height * 0.6;
+  const scale = Math.min(maxW / Math.max(width, 1), maxH / Math.max(height, 1), 1);
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  const pos = centered(w, h);
+  insertElement({
+    id: newId(), type: "image",
+    ...pos, width: w, height: h,
+    rotation: 0, opacity: 1,
+    src: url, fit: "cover",
+  } as Parameters<typeof insertElement>[0]);
+}
+
+export function insertAcquiredVideo(url: string, width: number, height: number) {
+  const doc = useDocumentStore.getState().doc;
+  if (!doc) return;
+  const maxW = doc.width * 0.6;
+  const maxH = doc.height * 0.6;
+  const scale = Math.min(maxW / Math.max(width, 1), maxH / Math.max(height, 1), 1);
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  const pos = centered(w, h);
+  insertElement({
+    id: newId(), type: "video",
+    ...pos, width: w, height: h,
+    rotation: 0, opacity: 1,
+    src: url, fit: "cover", playing: false,
+  } as Parameters<typeof insertElement>[0]);
+}
+
+/** External (iconify) icons carry their svg markup — recoloring happens at
+ *  render time through the color property, same as bundled icons. */
+export function insertExternalIcon(svg: string) {
+  const size = 160;
+  const pos = centered(size, size);
+  insertElement({
+    id: newId(), type: "icon",
+    ...pos, width: size, height: size,
+    rotation: 0, opacity: 1,
+    icon: "external", color: "#17171c", svg,
+  } as IconElement);
+}

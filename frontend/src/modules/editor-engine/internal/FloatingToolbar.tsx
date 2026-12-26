@@ -105,6 +105,17 @@ export function FloatingToolbar() {
         </>
       )}
       {primary.type === "line" && !multi && <LineControls el={primary} patch={patch} />}
+      {primary.type === "video" && !multi && (
+        <button
+          type="button"
+          className={`ed-tbtn ed-tbtn-wide${primary.playing ? " is-active" : ""}`}
+          onClick={() => patch({ playing: !primary.playing } as Partial<Element>)}
+          title={primary.playing ? "Pause" : "Play"}
+          data-testid="video-playpause"
+        >
+          {primary.playing ? "Pause" : "Play"}
+        </button>
+      )}
       {primary.type === "chart" && !multi && (
         <button
           type="button"
