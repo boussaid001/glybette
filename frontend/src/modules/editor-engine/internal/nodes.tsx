@@ -670,6 +670,108 @@ function ChartBody({ element }: { element: ChartElement }) {
       </>
     );
   }
+  if (element.chartType === "barh") {
+    const barH = (h - pad * 2) / Math.max(1, values.length);
+    return (
+      <>
+        {values.map((v, i) => (
+          <Rect
+            key={i}
+            x={pad}
+            y={pad + i * barH + barH * 0.15}
+            width={(v / max) * (w - pad * 2)}
+            height={barH * 0.7}
+            fill={colors[i % colors.length] ?? "#8b5cf6"}
+            cornerRadius={6}
+          />
+        ))}
+      </>
+    );
+  }
+  if (element.chartType === "area") {
+    const step = (w - pad * 2) / Math.max(1, values.length - 1);
+    const pts = values.map((v, i) => [pad + i * step, h - pad - (v / max) * (h - pad * 2)] as const);
+    const linePts = pts.flatMap(([x, y]) => [x, y]);
+    const fillPts = [...linePts, pts[pts.length - 1]![0], h - pad, pts[0]![0], h - pad];
+    return (
+      <>
+        <Line points={fillPts} closed fill={colors[0] ?? "#8b5cf6"} opacity={0.22} tension={0.35} />
+        <Line points={linePts} stroke={colors[0] ?? "#8b5cf6"} strokeWidth={6} lineCap="round" lineJoin="round" tension={0.35} />
+      </>
+    );
+  }
+  if (element.chartType === "progress" || element.chartType === "gauge") {
+    const pct = Math.max(0, Math.min(100, values[0] ?? 0)) / 100;
+    const cx = w / 2;
+    const cy = element.chartType === "gauge" ? h - pad : h / 2;
+    const radius = Math.min(w, element.chartType === "gauge" ? h * 2 : h) / 2 - pad;
+    const thick = radius * 0.3;
+    const start = element.chartType === "gauge" ? Math.PI : -Math.PI / 2;
+    const span = element.chartType === "gauge" ? Math.PI : Math.PI * 2;
+    const arc = (frac: number, r: number) => {
+      const a2 = start + span * frac;
+      const x1 = cx + r * Math.cos(start);
+      const y1 = cy + r * Math.sin(start);
+      const x2 = cx + r * Math.cos(a2);
+      const y2 = cy + r * Math.sin(a2);
+      const large = span * frac > Math.PI ? 1 : 0;
+      return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`;
+    };
+    return (
+      <>
+        <Path data={arc(1, radius)} stroke={colors[1] ?? "#e4e4e8"} strokeWidth={thick} lineCap="round" />
+        {pct > 0.005 && <Path data={arc(pct, radius)} stroke={colors[0] ?? "#8b5cf6"} strokeWidth={thick} lineCap="round" />}
+      </>
+    );
+  }
+  if (element.chartType === "radar") {
+    const n = Math.max(3, values.length);
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) / 2 - pad * 2;
+    const pt = (i: number, frac: number) => {
+      const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+      return [cx + radius * frac * Math.cos(a), cy + radius * frac * Math.sin(a)] as const;
+    };
+    const rings = [0.33, 0.66, 1];
+    const dataPts = values.flatMap((v, i) => pt(i, Math.min(1, v / max)));
+    return (
+      <>
+        {rings.map((f, ri) => (
+          <Line key={`ring${ri}`} points={Array.from({ length: n }, (_, i) => pt(i, f)).flatMap(([x, y]) => [x, y])} closed stroke={colors[1] ?? "#e4e4e8"} strokeWidth={1.5} />
+        ))}
+        {Array.from({ length: n }, (_, i) => {
+          const [x2, y2] = pt(i, 1);
+          return <Line key={`axis${i}`} points={[cx, cy, x2, y2]} stroke={colors[1] ?? "#e4e4e8"} strokeWidth={1.5} />;
+        })}
+        <Line points={dataPts} closed fill={colors[0] ?? "#8b5cf6"} opacity={0.28} />
+        <Line points={dataPts} closed stroke={colors[0] ?? "#8b5cf6"} strokeWidth={4} lineJoin="round" />
+      </>
+    );
+  }
+  if (element.chartType === "funnel") {
+    const rows = values.length;
+    const rowH = (h - pad * 2) / Math.max(1, rows);
+    return (
+      <>
+        {values.map((v, i) => {
+          const topF = (values[i - 1] ?? v) / max;
+          const botF = v / max;
+          const y0 = pad + i * rowH + 3;
+          const y1 = pad + (i + 1) * rowH - 3;
+          const cx = w / 2;
+          const half = (w - pad * 2) / 2;
+          const pts = [
+            cx - half * topF, y0,
+            cx + half * topF, y0,
+            cx + half * botF, y1,
+            cx - half * botF, y1,
+          ];
+          return <Line key={i} points={pts} closed fill={colors[i % colors.length] ?? "#8b5cf6"} />;
+        })}
+      </>
+    );
+  }
   const barW = (w - pad * 2) / Math.max(1, values.length);
   return (
     <>

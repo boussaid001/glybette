@@ -82,9 +82,15 @@ export function ElementsExtras() {
         {CHART_PRESETS.map((preset, i) => (
           <button key={preset.type} type="button" className="ed-data-btn" onClick={() => insertChart(CHART_PRESETS[i]!)}>
             {preset.type === "bar" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>}
+            {preset.type === "barh" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h14M3 12h9M3 19h16" /></svg>}
             {preset.type === "line" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m3 17 5-6 4 3 6-8 3 3" /></svg>}
+            {preset.type === "area" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m3 18 5-7 4 3 6-8 3 3v9z" /><path d="m3 18 5-7 4 3 6-8" /></svg>}
             {preset.type === "pie" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3a9 9 0 1 0 9 9h-9z" /><path d="M14 2.5A9 9 0 0 1 21.5 10H14z" /></svg>}
             {preset.type === "donut" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" /></svg>}
+            {preset.type === "progress" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="8" opacity=".3" /><path d="M12 4a8 8 0 0 1 8 8" strokeWidth="3" /></svg>}
+            {preset.type === "gauge" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 15a8 8 0 0 1 16 0" opacity=".3" /><path d="M4 15a8 8 0 0 1 9-8" strokeWidth="3" /></svg>}
+            {preset.type === "radar" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3l7.8 5.7-3 9.1H7.2l-3-9.1z" /><path d="M12 7l4 3-1.6 5h-4.8L8 10z" fill="currentColor" opacity=".4" /></svg>}
+            {preset.type === "funnel" && <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 4h18l-4 6H7zM8.5 12h7l-2.5 5h-2z" /><path d="M11.5 19h1v2h-1z" fill="currentColor" /></svg>}
             {preset.label.replace(" chart", "")}
           </button>
         ))}

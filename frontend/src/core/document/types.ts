@@ -107,7 +107,7 @@ export type TableElement = ElementBase & {
 
 export type ChartElement = ElementBase & {
   readonly type: "chart";
-  readonly chartType: "bar" | "line" | "pie" | "donut";
+  readonly chartType: "bar" | "barh" | "line" | "area" | "pie" | "donut" | "progress" | "gauge" | "radar" | "funnel";
   readonly labels: readonly string[];
   readonly values: readonly number[];
   readonly colors: readonly string[];

@@ -73,10 +73,16 @@ export function insertTable() {
 }
 
 export const CHART_PRESETS: { type: ChartElement["chartType"]; label: string; values: number[]; colors: string[] }[] = [
-  { type: "bar", label: "Bar chart", values: [42, 68, 55, 90, 74], colors: ["#c3f26a"] },
+  { type: "bar", label: "Bar chart", values: [42, 68, 55, 90, 74], colors: ["#a3c400", "#8b5cf6", "#6ec5ff", "#ffd15c", "#ff6b57"] },
+  { type: "barh", label: "Horizontal bar", values: [88, 64, 47, 32], colors: ["#8b5cf6", "#6ec5ff", "#a3c400", "#ffd15c"] },
   { type: "line", label: "Line chart", values: [30, 55, 42, 78, 64, 92], colors: ["#8b5cf6"] },
-  { type: "pie", label: "Pie chart", values: [42, 28, 18, 12], colors: ["#c3f26a", "#6ec5ff", "#ffd15c", "#ff6b57"] },
+  { type: "area", label: "Area chart", values: [24, 48, 38, 70, 58, 86], colors: ["#0fb5a8"] },
+  { type: "pie", label: "Pie chart", values: [42, 28, 18, 12], colors: ["#a3c400", "#6ec5ff", "#ffd15c", "#ff6b57"] },
   { type: "donut", label: "Donut chart", values: [55, 25, 20], colors: ["#8b5cf6", "#6ec5ff", "#f6c6d9"] },
+  { type: "progress", label: "Progress ring", values: [72], colors: ["#a3c400", "#e9e9ee"] },
+  { type: "gauge", label: "Gauge", values: [64], colors: ["#ff6b57", "#e9e9ee"] },
+  { type: "radar", label: "Radar chart", values: [80, 55, 90, 65, 75, 60], colors: ["#8b5cf6", "#e4e4e8"] },
+  { type: "funnel", label: "Funnel", values: [100, 68, 42, 21], colors: ["#8b5cf6", "#6ec5ff", "#a3c400", "#ffd15c"] },
 ];
 
 export function insertChart(preset: (typeof CHART_PRESETS)[number]) {

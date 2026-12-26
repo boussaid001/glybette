@@ -17,6 +17,7 @@ import { useDocumentStore } from "./documentStore";
 import { ColorSwatches } from "./ColorControl";
 import { FontPicker } from "./FontPicker";
 import { AnimationMenu } from "./AnimationMenu";
+import { ChartEditor } from "./ChartEditor";
 
 /**
  * The contextual pill floating above the current selection. Single-element
@@ -32,6 +33,7 @@ export function FloatingToolbar() {
   const camera = useCameraStore((s) => s.camera);
   const pillRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [chartEditOpen, setChartEditOpen] = useState(false);
   useEffect(() => {
     const node = pillRef.current;
     if (!node) return;
@@ -103,6 +105,18 @@ export function FloatingToolbar() {
         </>
       )}
       {primary.type === "line" && !multi && <LineControls el={primary} patch={patch} />}
+      {primary.type === "chart" && !multi && (
+        <button
+          type="button"
+          className="ed-ft-btn ed-ft-editdata"
+          onClick={() => setChartEditOpen((v) => !v)}
+          title="Edit chart data"
+          data-testid="chart-edit-open"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>
+          Edit data
+        </button>
+      )}
 
       {multi && <MultiControls ids={selectedIds} />}
 
@@ -167,6 +181,13 @@ export function FloatingToolbar() {
       <button type="button" className="ed-tbtn ed-tbtn-danger" onClick={remove} title="Delete" aria-label="Delete">
         <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 4.5h9M6.3 4.5V3.2h3.4v1.3M4.7 4.5l.7 8.5a1.1 1.1 0 0 0 1.1 1h3a1.1 1.1 0 0 0 1.1-1l.7-8.5" stroke="currentColor" fill="none" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
+      {chartEditOpen && primary.type === "chart" && (
+        <ChartEditor
+          element={primary}
+          anchor={{ x: centerX - 160, y: topPx + 52 }}
+          onClose={() => setChartEditOpen(false)}
+        />
+      )}
     </div>
   );
 }
