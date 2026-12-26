@@ -201,8 +201,8 @@ export function AssetsPanel() {
 
       <p className="ed-assets-credit">
         {segment === "icons"
-          ? "Icons from open-source sets via Iconify"
-          : <>Images and videos from <a href="https://pixabay.com" target="_blank" rel="noreferrer">Pixabay</a></>}
+          ? "Open-source icon sets"
+          : <>Media by <a href="https://pixabay.com" target="_blank" rel="noreferrer">Pixabay</a></>}
       </p>
     </div>
   );

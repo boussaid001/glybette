@@ -3288,5 +3288,12 @@ img.ed-share-collab-avatar { object-fit: cover; }
   color: var(--text); display: flex; flex-direction: column; gap: 2px;
 }
 .ed-assets-notice span { color: var(--text-2); font-size: 10.5px; }
-.ed-assets-credit { margin: 2px 0 0; font-size: 10px; color: var(--text-2); text-align: center; }
+.ed-assets-credit {
+  margin-top: auto;
+  padding: 10px 4px 2px;
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: color-mix(in srgb, var(--text) 32%, transparent);
+}
 .ed-assets-credit a { color: inherit; }

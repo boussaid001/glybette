@@ -1,46 +1,5 @@
-import { useMemo, useState } from "react";
-import { ICON_NAMES, ICON_PATHS, ICON_TAGS } from "./icons";
-import { CHART_PRESETS, LINE_VARIANTS, insertChart, insertIcon, insertLine, insertQr, insertTable } from "./elementInsert";
-
-function IconsSection() {
-  const [query, setQuery] = useState("");
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return ICON_NAMES.slice(0, 60);
-    return ICON_NAMES.filter(
-      (name) => name.includes(q) || (ICON_TAGS[name] ?? []).some((t) => t.includes(q)),
-    ).slice(0, 60);
-  }, [query]);
-
-  return (
-    <>
-      <input
-        className="ed-iconsearch"
-        placeholder="Search 200+ icons"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        aria-label="Search icons"
-      />
-      <div className="ed-icons-grid">
-        {matches.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className="ed-icon-btn"
-            onClick={() => insertIcon(name)}
-            title={name.replace(/-/g, " ")}
-            aria-label={`Insert ${name.replace(/-/g, " ")} icon`}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d={ICON_PATHS[name]} />
-            </svg>
-          </button>
-        ))}
-        {matches.length === 0 && <p className="ed-panel-hint">No icons match — try another word.</p>}
-      </div>
-    </>
-  );
-}
+import { useState } from "react";
+import { CHART_PRESETS, LINE_VARIANTS, insertChart, insertLine, insertQr, insertTable } from "./elementInsert";
 
 /**
  * The elements panel sections beyond shapes — lines, icons, tables,
@@ -69,9 +28,6 @@ export function ElementsExtras() {
           </button>
         ))}
       </div>
-
-      <div className="ed-panel-section">Icons</div>
-      <IconsSection />
 
       <div className="ed-panel-section">Tables &amp; data</div>
       <div className="ed-data-row">
