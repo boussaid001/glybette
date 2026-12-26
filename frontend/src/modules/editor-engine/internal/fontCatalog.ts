@@ -40,10 +40,15 @@ export function preloadFontPreviews(families: readonly string[]) {
   const fresh = families.filter((f) => !previewLoaded.has(f));
   if (fresh.length === 0) return;
   for (const f of fresh) previewLoaded.add(f);
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = `https://fonts.googleapis.com/css2?${fresh.map(familyParam).join("&")}&display=swap`;
-  document.head.appendChild(link);
+  // google's css2 api rejects oversized multi-family requests — small batches
+  // are both reliable and start rendering before the whole slice arrives
+  for (let i = 0; i < fresh.length; i += 8) {
+    const batch = fresh.slice(i, i + 8);
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = `https://fonts.googleapis.com/css2?${batch.map(familyParam).join("&")}&display=swap`;
+    document.head.appendChild(link);
+  }
 }
 
 /** Ensures the editing typeface itself is loaded — arbitrary catalog fonts

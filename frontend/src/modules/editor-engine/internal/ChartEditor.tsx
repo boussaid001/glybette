@@ -86,14 +86,19 @@ export function ChartEditor({
       <div className="ed-chartedit-rows">
         {element.values.map((value, i) => (
           <div className="ed-chartedit-row" key={i}>
-            <input
-              type="color"
-              className="ed-chartedit-color"
-              value={toHex(element.colors[i % element.colors.length] ?? "#8b5cf6")}
-              onChange={(e) => setColor(i, e.target.value)}
+            <label
+              className="ed-chartedit-swatch"
+              style={{ background: element.colors[i % element.colors.length] ?? "#8b5cf6" }}
               title="Series color"
-              data-testid={`chart-color-${i}`}
-            />
+            >
+              <input
+                type="color"
+                className="ed-chartedit-color"
+                value={toHex(element.colors[i % element.colors.length] ?? "#8b5cf6")}
+                onChange={(e) => setColor(i, e.target.value)}
+                data-testid={`chart-color-${i}`}
+              />
+            </label>
             <input
               className="ed-chartedit-label"
               value={element.labels[i] ?? ""}

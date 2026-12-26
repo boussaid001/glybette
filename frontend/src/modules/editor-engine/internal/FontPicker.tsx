@@ -104,7 +104,10 @@ export function FontPicker({
             autoFocus
           />
           <div className="ed-fontmenu-list" ref={listRef} onScroll={onScroll}>
-            {catalog === null && <div className="ed-fontmenu-empty">Loading the font library…</div>}
+            {catalog === null &&
+              Array.from({ length: 7 }, (_, i) => (
+                <div key={i} className="ed-fontmenu-skeleton" style={{ width: `${52 + ((i * 13) % 34)}%` }} />
+              ))}
             {visible.map((f) => (
               <button
                 key={f.family}

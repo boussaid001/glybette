@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadFontCatalog } from "./fontCatalog";
 import type Konva from "konva";
 import {
   duplicateElements,
@@ -101,6 +102,12 @@ export function EditorWorkspace({
   const editMode = useCollabStore((s) => s.mode);
   const collabPeers = useCollabStore((s) => s.peers);
   const collabConnected = useCollabStore((s) => s.connected);
+
+  // warm the font catalog as soon as the editor mounts — the picker then
+  // opens instantly instead of showing a dead loading state
+  useEffect(() => {
+    void loadFontCatalog();
+  }, []);
 
   // ---- multiplayer session: connect when the document identity is known ----
   useEffect(() => {
