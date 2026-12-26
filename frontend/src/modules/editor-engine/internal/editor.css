@@ -3288,12 +3288,37 @@ img.ed-share-collab-avatar { object-fit: cover; }
   color: var(--text); display: flex; flex-direction: column; gap: 2px;
 }
 .ed-assets-notice span { color: var(--text-2); font-size: 10.5px; }
+.ed-assets-loadmore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 10px 0 4px;
+  padding: 9px 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-input);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+.ed-assets-loadmore:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-input));
+}
+.ed-assets-loadmore:disabled { cursor: default; opacity: 0.75; }
+.ed-assets-loadmore .ed-assets-spinner { width: 13px; height: 13px; }
+
 .ed-assets-credit {
   margin-top: auto;
   padding: 10px 4px 2px;
   font-size: 9px;
   letter-spacing: 0.02em;
   text-align: center;
-  color: color-mix(in srgb, var(--text) 32%, transparent);
+  color: color-mix(in srgb, var(--text-2) 55%, transparent);
 }
 .ed-assets-credit a { color: inherit; }

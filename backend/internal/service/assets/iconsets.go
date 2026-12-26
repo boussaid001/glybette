@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -228,6 +229,112 @@ func (s *IconSetStore) BatchSVG(ctx context.Context, fullNames []string) map[str
 		out[r.full] = r.svg
 	}
 	return out
+}
+
+// Search queries the in-memory corpus — every set ever loaded — with zero
+// upstream calls, so it is instant, immune to rate limits, and paginates
+// deterministically. Ranking: exact names first, then prefixes, then
+// substring matches, round-robin interleaved across sets so one large
+// family can't flood the grid and users see style variety immediately.
+func (s *IconSetStore) Search(query string, limit, offset int) ([]IconResult, int) {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" || limit <= 0 {
+		return nil, 0
+	}
+	s.mu.Lock()
+	corpus := make(map[string]*iconSet, len(s.sets))
+	for prefix, set := range s.sets {
+		corpus[prefix] = set
+	}
+	s.mu.Unlock()
+
+	// deterministic set ordering — pagination slices must be stable:
+	// popular families first, then alphabetical for anything else
+	prefixes := make([]string, 0, len(corpus))
+	for prefix := range corpus {
+		prefixes = append(prefixes, prefix)
+	}
+	sort.Slice(prefixes, func(i, j int) bool {
+		rankOf := func(prefix string) int {
+			for k, p := range PopularSets {
+				if p == prefix {
+					return k
+				}
+			}
+			return len(PopularSets)
+		}
+		if ri, rj := rankOf(prefixes[i]), rankOf(prefixes[j]); ri != rj {
+			return ri < rj
+		}
+		return prefixes[i] < prefixes[j]
+	})
+
+	rank := func(name string) int {
+		switch {
+		case name == q:
+			return 0
+		case strings.HasPrefix(name, q):
+			return 1
+		default:
+			return 2
+		}
+	}
+
+	type setMatches struct {
+		prefix  string
+		matches []string
+	}
+	var grouped []setMatches
+	for _, prefix := range prefixes {
+		set := corpus[prefix]
+		var matches []string
+		for name := range set.Icons {
+			if strings.Contains(name, q) {
+				matches = append(matches, name)
+			}
+		}
+		for alias := range set.Aliases {
+			if strings.Contains(alias, q) {
+				matches = append(matches, alias)
+			}
+		}
+		if len(matches) == 0 {
+			continue
+		}
+		sort.Slice(matches, func(i, j int) bool {
+			if ri, rj := rank(matches[i]), rank(matches[j]); ri != rj {
+				return ri < rj
+			}
+			return matches[i] < matches[j]
+		})
+		grouped = append(grouped, setMatches{prefix, matches})
+	}
+
+	// round-robin interleave: one icon per set per round
+	var all []IconResult
+	for round := 0; ; round++ {
+		any := false
+		for _, g := range grouped {
+			if round < len(g.matches) {
+				full := g.prefix + ":" + g.matches[round]
+				all = append(all, IconResult{Prefix: g.prefix, Name: g.matches[round], Full: full})
+				any = true
+			}
+		}
+		if !any {
+			break
+		}
+	}
+
+	total := len(all)
+	if offset >= total {
+		return nil, total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	return all[offset:end], total
 }
 
 // PreWarm downloads the highest-traffic sets in the background at startup —

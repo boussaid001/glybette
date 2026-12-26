@@ -73,13 +73,16 @@ func (c *IconifyClient) get(ctx context.Context, path string) ([]byte, error) {
 
 // SearchIcons matches iconify's /search — prefix filtering keeps results
 // consistent in style when the picker scopes to a set.
-func (c *IconifyClient) SearchIcons(ctx context.Context, query string, limit int) ([]IconResult, error) {
+func (c *IconifyClient) SearchIcons(ctx context.Context, query string, limit, start int) ([]IconResult, error) {
 	if limit <= 0 || limit > 96 {
 		limit = 48
 	}
 	q := url.Values{}
 	q.Set("query", query)
 	q.Set("limit", fmt.Sprint(limit))
+	if start > 0 {
+		q.Set("start", fmt.Sprint(start))
+	}
 	body, err := c.get(ctx, "/search?"+q.Encode())
 	if err != nil {
 		return nil, err

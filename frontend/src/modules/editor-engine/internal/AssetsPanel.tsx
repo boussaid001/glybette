@@ -31,6 +31,9 @@ export function AssetsPanel() {
   const [svgMap, setSvgMap] = useState<Record<string, string>>({});
   const svgCache = useRef<Record<string, string>>({});
   const seq = useRef(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const pageRef = useRef(1);
 
   // debounce keystrokes — upstream quota is precious, every search counts
   useEffect(() => {
@@ -38,38 +41,80 @@ export function AssetsPanel() {
     return () => clearTimeout(t);
   }, [query]);
 
+  // one batch request for the whole grid — the backend generates
+  // vectors locally from cdn-mirrored open data, no rate limits
+  const hydrateSvgs = (rows: IconResult[]) => {
+    const missing = rows.map((r) => r.full).filter((f) => !svgCache.current[f]);
+    if (!missing.length) return;
+    void fetchIconBatch(missing).then((svgs) => {
+      Object.assign(svgCache.current, svgs);
+      setSvgMap({ ...svgCache.current });
+    }).catch((err) => console.warn('[iconbatch]', err));
+  };
+
+  const fetchIcons = async (q: string, start: number) => searchIcons(q, 48, start);
+
   useEffect(() => {
     const mine = ++seq.current;
+    pageRef.current = 1;
     setLoading(true);
     if (segment === "icons") {
       const q = debounced || "home";
-      void searchIcons(q, 48)
-        .then((rows) => {
+      void fetchIcons(q, 0)
+        .then(({ icons: rows, total }) => {
           if (seq.current !== mine) return;
           setIcons(rows);
-          // one batch request for the whole grid — the backend generates
-          // vectors locally from cdn-mirrored open data, no rate limits
-          const missing = rows.map((r) => r.full).filter((f) => !svgCache.current[f]);
-          if (missing.length) {
-            void fetchIconBatch(missing).then((svgs) => {
-              Object.assign(svgCache.current, svgs);
-              if (seq.current === mine) setSvgMap({ ...svgCache.current });
-            }).catch((err) => console.warn('[iconbatch]', err));
-          }
+          setHasMore(rows.length < total);
+          hydrateSvgs(rows);
         })
         .catch(() => { if (seq.current === mine) setIcons([]); })
         .finally(() => { if (seq.current === mine) setLoading(false); });
     } else {
-      void searchAssets(debounced, segment)
+      void searchAssets(debounced, segment, 1)
         .then((data) => {
           if (seq.current !== mine) return;
           setAssets(data.assets);
           setConfigured(data.configured);
+          setHasMore(data.assets.length >= 20);
         })
         .catch(() => { if (seq.current === mine) setAssets([]); })
         .finally(() => { if (seq.current === mine) setLoading(false); });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [segment, debounced]);
+
+  // paging forward appends into the visible grid — catalog positions are
+  // stable within a query, so a user scrolling deep never loses their place
+  const loadMore = async () => {
+    if (loadingMore || loading) return;
+    const mine = seq.current;
+    setLoadingMore(true);
+    try {
+      if (segment === "icons") {
+        const { icons: rows, total } = await fetchIcons(debounced || "home", icons.length);
+        if (seq.current !== mine) return;
+        const seen = new Set(icons.map((i) => i.full));
+        const fresh = rows.filter((r) => !seen.has(r.full));
+        const merged = [...icons, ...fresh];
+        setIcons(merged);
+        setHasMore(merged.length < total);
+        hydrateSvgs(fresh);
+      } else {
+        const next = pageRef.current + 1;
+        const data = await searchAssets(debounced, segment, next);
+        if (seq.current !== mine) return;
+        const seen = new Set(assets.map((a) => `${a.type}-${a.id}`));
+        const fresh = data.assets.filter((a) => !seen.has(`${a.type}-${a.id}`));
+        pageRef.current = next;
+        setAssets([...assets, ...fresh]);
+        setHasMore(data.assets.length >= 20);
+      }
+    } catch {
+      // paging failure is silent — the user simply retries the button
+    } finally {
+      if (seq.current === mine) setLoadingMore(false);
+    }
+  };
 
   const insertAsset = async (asset: Asset) => {
     if (inserting) return;
@@ -199,11 +244,23 @@ export function AssetsPanel() {
         </div>
       )}
 
-      <p className="ed-assets-credit">
-        {segment === "icons"
-          ? "Open-source icon sets"
-          : <>Media by <a href="https://pixabay.com" target="_blank" rel="noreferrer">Pixabay</a></>}
-      </p>
+      {!loading && hasMore && (segment === "icons" ? icons.length > 0 : assets.length > 0) && (
+        <button
+          type="button"
+          className="ed-assets-loadmore"
+          onClick={() => void loadMore()}
+          disabled={loadingMore}
+          data-testid="assets-loadmore"
+        >
+          {loadingMore ? <span className="ed-assets-spinner" /> : "Load more"}
+        </button>
+      )}
+
+      {segment !== "icons" && (
+        <p className="ed-assets-credit">
+          Media by <a href="https://pixabay.com" target="_blank" rel="noreferrer">Pixabay</a>
+        </p>
+      )}
     </div>
   );
 }

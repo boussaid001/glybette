@@ -39,10 +39,13 @@ export async function searchAssets(
   return getJson(`/api/v1/assets/search?${params}`);
 }
 
-export async function searchIcons(query: string, limit = 48): Promise<IconResult[]> {
-  const params = new URLSearchParams({ q: query, limit: String(limit) });
-  const data = await getJson<{ icons: IconResult[] }>(`/api/v1/assets/icons/search?${params}`);
-  return data.icons;
+export async function searchIcons(
+  query: string,
+  limit = 48,
+  start = 0,
+): Promise<{ icons: IconResult[]; total: number }> {
+  const params = new URLSearchParams({ q: query, limit: String(limit), start: String(start) });
+  return getJson<{ icons: IconResult[]; total: number }>(`/api/v1/assets/icons/search?${params}`);
 }
 
 /** proxied icon svg — recolorable once inline */

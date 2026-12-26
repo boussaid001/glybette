@@ -107,24 +107,39 @@ func (h *AssetsHandler) SearchIcons(c *gin.Context) {
 		return
 	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "48"))
+	start, _ := strconv.Atoi(c.DefaultQuery("start", "0"))
 
-	cacheKey := []string{"ic", query, fmt.Sprint(limit)}
+	type payload struct {
+		Icons []assets.IconResult `json:"icons"`
+		Total int                 `json:"total"`
+	}
+	cacheKey := []string{"ic2", query, fmt.Sprint(limit), fmt.Sprint(start)}
 	if raw, ok := h.cache.Get(cacheKey...); ok {
-		var icons []assets.IconResult
-		if json.Unmarshal(raw, &icons) == nil {
-			c.JSON(http.StatusOK, gin.H{"icons": icons})
+		var cached payload
+		if json.Unmarshal(raw, &cached) == nil {
+			c.JSON(http.StatusOK, cached)
 			return
 		}
 	}
-	icons, err := h.iconify.SearchIcons(c.Request.Context(), query, limit)
-	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "icon catalog unreachable"})
-		return
+
+	// local corpus first — instant, unlimited, deterministic pagination.
+	// the rate-limited upstream remains as fallback for the rare query the
+	// warm corpus genuinely lacks
+	icons, total := h.sets.Search(query, limit, start)
+	if total == 0 {
+		upstream, err := h.iconify.SearchIcons(c.Request.Context(), query, limit, 0)
+		if err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "icon catalog unreachable"})
+			return
+		}
+		icons = upstream
+		total = len(upstream)
 	}
-	if raw, merr := json.Marshal(icons); merr == nil {
+	out := payload{Icons: icons, Total: total}
+	if raw, merr := json.Marshal(out); merr == nil {
 		h.cache.Set(raw, cacheKey...)
 	}
-	c.JSON(http.StatusOK, gin.H{"icons": icons})
+	c.JSON(http.StatusOK, out)
 }
 
 func (h *AssetsHandler) IconSVG(c *gin.Context) {
