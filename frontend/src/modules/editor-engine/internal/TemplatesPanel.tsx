@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { insertPage, setPageBackground, removeElements, addElement, PRESENTATION_WIDTH, PRESENTATION_HEIGHT } from "@core/document";
 import type { Element as DocElement, SlidePage } from "@core/document";
 import { FAMILY_LAYOUTS, THEMES } from "@core/document/templateFamilies";
+import type { TemplateTheme } from "@core/document/templateFamilies";
 import { useDocumentStore } from "./documentStore";
 import { restyleDocument } from "@core/document/restyle";
 import { PagePreview } from "./PagePreview";
@@ -26,21 +27,35 @@ function remember(id: string) {
   }
 }
 
+type PageEntry = { layout: (typeof FAMILY_LAYOUTS)[number]; page: SlidePage };
+type Deck = { theme: TemplateTheme; pages: PageEntry[] };
+
 /**
- * Template library — 4 visual families × 6 archetypes with search,
- * family filter chips and a recently-used row. Click inserts a new page
- * after the current one; the hover apply button restyles the current page.
+ * Template library — the deck model. A template is a coordinated family
+ * of pages, not a flat pile of slides: browse the twelve families, open
+ * one to see every page inside, apply the whole deck or pick individual
+ * pages. Search drops to a flat page-level view across all decks, the
+ * fast path when you know exactly what you want ("timeline").
  */
 export function TemplatesPanel() {
   const [query, setQuery] = useState("");
-  const [family, setFamily] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [openDeck, setOpenDeck] = useState<string | null>(null);
   const [recentIds, setRecentIds] = useState<string[]>(loadRecent);
 
-  const previews = useMemo(
+  const previews = useMemo<PageEntry[]>(
     () => FAMILY_LAYOUTS.map((layout) => ({ layout, page: layout.build() })),
     [],
+  );
+
+  const decks = useMemo<Deck[]>(
+    () =>
+      THEMES.map((theme) => ({
+        theme,
+        pages: previews.filter((p) => p.layout.family === theme.family),
+      })),
+    [previews],
   );
 
   const insert = (index: number) => {
@@ -60,8 +75,6 @@ export function TemplatesPanel() {
     const built = layout.build();
     mutate((d) => {
       let next = setPageBackground(d, activePageId, built.background);
-      if (built.backgroundGradient) next = { ...next };
-      // replace all elements with the template's
       const current = next.pages.find((p) => p.id === activePageId);
       if (!current) return next;
       next = removeElements(next, activePageId, current.elements.map((e) => e.id));
@@ -74,10 +87,28 @@ export function TemplatesPanel() {
     setRecentIds(loadRecent());
   };
 
+  const applyAllPages = (familyName: string) => {
+    const { activePageId, mutate, setActivePage } = useDocumentStore.getState();
+    const layouts = FAMILY_LAYOUTS.filter((l) => l.family === familyName);
+    if (layouts.length === 0) return;
+    const built = layouts.map((l) => l.build());
+    mutate((d) => {
+      let next = d;
+      let anchor = activePageId ?? undefined;
+      for (const page of built) {
+        next = insertPage(next, page, anchor);
+        anchor = page.id;
+      }
+      return next;
+    });
+    setActivePage(built[0]!.id);
+    remember(familyName);
+    setRecentIds(loadRecent());
+  };
+
   const colorOf = (familyName: string | undefined) => {
     const theme = THEMES.find((t) => t.family === familyName);
     if (!theme) return null;
-    // bucket each theme by its dominant visual temperature
     if (theme.dark) return "dark";
     if (theme.accent === "#111111") return "white";
     if (theme.bg === "#fff4e4") return "warm";
@@ -85,25 +116,27 @@ export function TemplatesPanel() {
     if (theme.bg === "#faf8f3") return "cream";
     return "color";
   };
-  const filtered = previews
-    .map((p, index) => ({ ...p, index }))
-    .filter(({ layout }) => (family ? layout.family === family : true))
-    .filter(({ layout }) => {
-      if (!color) return true;
-      if (color === "dark") return THEMES.find((t) => t.family === layout.family)?.dark === true;
-      if (color === "light") return THEMES.find((t) => t.family === layout.family)?.dark === false;
-      return colorOf(layout.family) === color;
-    })
-    .filter(({ layout }) =>
-      query.trim()
-        ? layout.name.toLowerCase().includes(query.trim().toLowerCase()) ||
-          (layout.family ?? "").toLowerCase().includes(query.trim().toLowerCase())
-        : true,
-    );
+
+  const searching = query.trim().length > 0;
+  const searchResults = searching
+    ? previews
+        .map((p, index) => ({ ...p, index }))
+        .filter(({ layout }) =>
+          layout.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+          (layout.family ?? "").toLowerCase().includes(query.trim().toLowerCase()),
+        )
+    : [];
+
+  const visibleDecks = decks.filter(({ theme }) => {
+    if (!color) return true;
+    if (color === "dark") return theme.dark;
+    if (color === "light") return !theme.dark;
+    return colorOf(theme.family) === color;
+  });
 
   const recent = recentIds
     .map((id) => previews.find(({ layout }) => layout.id === id))
-    .filter((x): x is { layout: (typeof previews)[number]["layout"]; page: SlidePage } => Boolean(x));
+    .filter((x): x is PageEntry => Boolean(x));
 
   const applyTheme = (themeIndex: number) => {
     const theme = THEMES[themeIndex];
@@ -186,7 +219,7 @@ export function TemplatesPanel() {
             ))}
           </div>
           <div className="ed-filterpop-actions">
-            <button type="button" onClick={() => { setColor(null); setFamily(null); }} disabled={!color && !family}>
+            <button type="button" onClick={() => { setColor(null); }} disabled={!color}>
               Clear all
             </button>
             <button type="button" className="is-primary" onClick={() => setFiltersOpen(false)}>
@@ -195,56 +228,140 @@ export function TemplatesPanel() {
           </div>
         </div>
       )}
-      <div className="ed-chiprow" role="tablist" aria-label="Template families">
-        <button type="button" className={family === null ? "is-active" : ""} onClick={() => setFamily(null)}>
-          All
-        </button>
-        {THEMES.map((t) => (
-          <button
-            key={t.family}
-            type="button"
-            className={family === t.family ? "is-active" : ""}
-            onClick={() => setFamily(family === t.family ? null : t.family)}
-          >
-            {t.family}
-          </button>
-        ))}
-      </div>
 
-      {!query && !family && !color && recent.length > 0 && (
+      {searching ? (
         <>
-          <p className="ed-panel-subhead">Recently used</p>
+          <p className="ed-panel-subhead">Pages matching “{query.trim()}”</p>
           <div className="ed-templates-grid">
-            {recent.map(({ layout, page }) => {
-              const index = FAMILY_LAYOUTS.findIndex((l) => l.id === layout.id);
-              return (
-                <TemplateCard
-                  key={`recent-${layout.id}`}
-                  name={layout.name}
-                  family={layout.family ?? ""}
-                  page={page}
-                  onInsert={() => insert(index)}
-                  onApply={() => applyToCurrent(index)}
-                />
-              );
-            })}
+            {searchResults.map(({ layout, page, index }) => (
+              <TemplateCard
+                key={layout.id}
+                name={layout.name}
+                family={layout.family ?? ""}
+                page={page}
+                onInsert={() => insert(index)}
+                onApply={() => applyToCurrent(index)}
+              />
+            ))}
+            {searchResults.length === 0 && <p className="ed-panel-hint">No templates match “{query}”.</p>}
+          </div>
+        </>
+      ) : openDeck ? (
+        <DeckDetail
+          deck={decks.find((d) => d.theme.family === openDeck)!}
+          onBack={() => setOpenDeck(null)}
+          onApplyAll={() => applyAllPages(openDeck)}
+          onInsertPage={insert}
+          onApplyPage={applyToCurrent}
+        />
+      ) : (
+        <>
+          {!color && recent.length > 0 && (
+            <>
+              <p className="ed-panel-subhead">Recently used</p>
+              <div className="ed-templates-grid">
+                {recent.map(({ layout, page }) => {
+                  const index = FAMILY_LAYOUTS.findIndex((l) => l.id === layout.id);
+                  return (
+                    <TemplateCard
+                      key={`recent-${layout.id}`}
+                      name={layout.name}
+                      family={layout.family ?? ""}
+                      page={page}
+                      onInsert={() => insert(index)}
+                      onApply={() => applyToCurrent(index)}
+                    />
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <p className="ed-panel-subhead">Templates</p>
+          <div className="ed-templates-grid">
+            {visibleDecks.map(({ theme, pages }) => (
+              <DeckCard
+                key={theme.family}
+                family={theme.family}
+                pageCount={pages.length}
+                cover={pages[0]?.page}
+                onOpen={() => setOpenDeck(theme.family)}
+              />
+            ))}
+            {visibleDecks.length === 0 && <p className="ed-panel-hint">No templates match the filter.</p>}
           </div>
         </>
       )}
+    </div>
+  );
+}
 
-      <p className="ed-panel-subhead">{family ?? "All templates"}</p>
+function DeckCard({
+  family,
+  pageCount,
+  cover,
+  onOpen,
+}: {
+  family: string;
+  pageCount: number;
+  cover: SlidePage | undefined;
+  onOpen: () => void;
+}) {
+  return (
+    <div className="ed-template ed-deckcard" role="group" aria-label={`${family} template`}>
+      <button type="button" className="ed-template-artbtn" onClick={onOpen} title={`Open ${family} — see all pages`} data-testid={`deck-${family.replace(/\s+/g, "-")}`}>
+        <span className="ed-template-art">
+          {cover && <PagePreview page={cover} width={164} docWidth={PRESENTATION_WIDTH} docHeight={PRESENTATION_HEIGHT} />}
+        </span>
+        <span className="ed-deckcount">{pageCount} pages</span>
+      </button>
+      <div className="ed-template-meta">
+        <span className="ed-template-name">{family}</span>
+      </div>
+    </div>
+  );
+}
+
+function DeckDetail({
+  deck,
+  onBack,
+  onApplyAll,
+  onInsertPage,
+  onApplyPage,
+}: {
+  deck: Deck;
+  onBack: () => void;
+  onApplyAll: () => void;
+  onInsertPage: (index: number) => void;
+  onApplyPage: (index: number) => void;
+}) {
+  return (
+    <div className="ed-deckdetail" data-testid="deck-detail">
+      <div className="ed-deckdetail-head">
+        <button type="button" className="ed-deckback" onClick={onBack} title="All templates" data-testid="deck-back">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <div className="ed-deckdetail-title">
+          <strong>{deck.theme.family}</strong>
+          <span>{deck.pages.length} coordinated pages</span>
+        </div>
+      </div>
+      <button type="button" className="ed-deckapplyall" onClick={onApplyAll} data-testid="deck-apply-all">
+        Apply all {deck.pages.length} pages
+      </button>
       <div className="ed-templates-grid">
-        {filtered.map(({ layout, page, index }) => (
-          <TemplateCard
-            key={layout.id}
-            name={layout.name}
-            family={layout.family ?? ""}
-            page={page}
-            onInsert={() => insert(index)}
-            onApply={() => applyToCurrent(index)}
-          />
-        ))}
-        {filtered.length === 0 && <p className="ed-panel-hint">No templates match “{query}”.</p>}
+        {deck.pages.map(({ layout, page }) => {
+          const index = FAMILY_LAYOUTS.findIndex((l) => l.id === layout.id);
+          return (
+            <TemplateCard
+              key={layout.id}
+              name={layout.name}
+              family=""
+              page={page}
+              onInsert={() => onInsertPage(index)}
+              onApply={() => onApplyPage(index)}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -276,7 +393,7 @@ function TemplateCard({
           Apply
         </button>
       </div>
-      <span className="ed-template-family">{family}</span>
+      {family && <span className="ed-template-family">{family}</span>}
     </div>
   );
 }
