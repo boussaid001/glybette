@@ -117,14 +117,27 @@ func (h *AssetsHandler) SearchIcons(c *gin.Context) {
 	// and local search is pure in-memory computation — caching would only
 	// serve stale shallower results while adding nothing
 	icons, total := h.sets.Search(query, limit, start)
-	if total == 0 {
-		upstream, err := h.iconify.SearchIcons(c.Request.Context(), query, limit, 0)
-		if err != nil {
-			c.JSON(http.StatusBadGateway, gin.H{"error": "icon catalog unreachable"})
-			return
+
+	// while the corpus warms (or for genuinely exotic queries) local coverage
+	// is thin — merge upstream results rather than showing users an empty or
+	// sparse grid. upstream failure is non-fatal: local results still serve.
+	// merged icons often name sets we lack, and the batch svg fetch then
+	// lazily downloads them — upstream doubles as corpus discovery
+	if start == 0 && len(icons) < limit {
+		if upstream, err := h.iconify.SearchIcons(c.Request.Context(), query, limit, 0); err == nil {
+			seen := make(map[string]bool, len(icons))
+			for _, ic := range icons {
+				seen[ic.Full] = true
+			}
+			for _, ic := range upstream {
+				if !seen[ic.Full] {
+					icons = append(icons, ic)
+				}
+			}
+			if len(icons) > total {
+				total = len(icons)
+			}
 		}
-		icons = upstream
-		total = len(upstream)
 	}
 	c.JSON(http.StatusOK, payload{Icons: icons, Total: total})
 }

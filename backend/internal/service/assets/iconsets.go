@@ -98,6 +98,10 @@ func (s *IconSetStore) load(ctx context.Context, prefix string) (*iconSet, error
 }
 
 func (s *IconSetStore) fetchAndParse(ctx context.Context, prefix string) (*iconSet, error) {
+	return s.fetchAndParseOnce(ctx, prefix, true)
+}
+
+func (s *IconSetStore) fetchAndParseOnce(ctx context.Context, prefix string, retry bool) (*iconSet, error) {
 	path := filepath.Join(s.dir, prefix+".json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -135,10 +139,13 @@ func (s *IconSetStore) fetchAndParse(ctx context.Context, prefix string) (*iconS
 
 	var decoded iconSetJSON
 	if err := json.Unmarshal(raw, &decoded); err != nil {
-		// corrupt disk artifact — remove it so the next load re-downloads
-		// cleanly instead of failing on the same poisoned bytes forever
+		// corrupt disk artifact — remove it and re-download inline: deleting
+		// without retrying would strand the set until the next process restart
 		_ = os.Remove(path)
-		return nil, fmt.Errorf("icon set cache corrupt, cleared for redownload")
+		if retry {
+			return s.fetchAndParseOnce(ctx, prefix, false)
+		}
+		return nil, fmt.Errorf("icon set cache corrupt, redownload failed")
 	}
 	set := &iconSet{
 		Width:   decoded.Width,

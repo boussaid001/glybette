@@ -52,7 +52,16 @@ export function AssetsPanel() {
     }).catch((err) => console.warn('[iconbatch]', err));
   };
 
-  const fetchIcons = async (q: string, start: number) => searchIcons(q, 48, start);
+  // one silent retry before the empty state — a backend restart or network
+  // drop must never masquerade as "no icons match"
+  const fetchIcons = async (q: string, start: number) => {
+    try {
+      return await searchIcons(q, 48, start);
+    } catch {
+      await new Promise((r) => setTimeout(r, 1200));
+      return searchIcons(q, 48, start);
+    }
+  };
 
   useEffect(() => {
     const mine = ++seq.current;
@@ -70,7 +79,15 @@ export function AssetsPanel() {
         .catch(() => { if (seq.current === mine) setIcons([]); })
         .finally(() => { if (seq.current === mine) setLoading(false); });
     } else {
-      void searchAssets(debounced, segment, 1)
+      const fetchMedia = async () => {
+        try {
+          return await searchAssets(debounced, segment, 1);
+        } catch {
+          await new Promise((r) => setTimeout(r, 1200));
+          return searchAssets(debounced, segment, 1);
+        }
+      };
+      void fetchMedia()
         .then((data) => {
           if (seq.current !== mine) return;
           setAssets(data.assets);
