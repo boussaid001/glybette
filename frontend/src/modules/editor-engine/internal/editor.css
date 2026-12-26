@@ -2101,7 +2101,12 @@
 }
 
 /* ---- theme restyle strip ---- */
-.ed-themerow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 4px; }
+.ed-themerow {
+  display: flex; gap: 6px; margin-bottom: 4px; flex-shrink: 0;
+  overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+}
+.ed-themerow::-webkit-scrollbar { display: none; }
+.ed-themerow .ed-themecard { flex: 0 0 64px; }
 .ed-themecard {
   display: flex;
   flex-direction: column;
