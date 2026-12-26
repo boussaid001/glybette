@@ -71,3 +71,19 @@ export async function acquireAsset(url: string, name: string): Promise<{ id: str
 export function streamUrl(upstreamUrl: string): string {
   return `/api/v1/assets/stream?url=${encodeURIComponent(upstreamUrl)}`;
 }
+
+/** one round trip for a whole grid of icon vectors — the response carries
+ *  inline svg markup keyed by prefix:name, rendered directly (fill follows
+ *  currentColor, so tiles adapt to the theme automatically) */
+export async function fetchIconBatch(fullNames: string[]): Promise<Record<string, string>> {
+  if (!fullNames.length) return {};
+  const res = await fetch("/api/v1/assets/icons/batch", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ icons: fullNames }),
+  });
+  if (!res.ok) throw new Error("icon batch failed");
+  const data = (await res.json()) as { svgs: Record<string, string> };
+  return data.svgs;
+}

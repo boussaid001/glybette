@@ -26,6 +26,7 @@ import (
 type AssetsHandler struct {
 	pixabay *assets.PixabayClient
 	iconify *assets.IconifyClient
+	sets    *assets.IconSetStore
 	cache   *assets.Cache
 	uploads *service.UploadService
 	client  *http.Client
@@ -35,10 +36,11 @@ type AssetsHandler struct {
 	acquireLock chan struct{}
 }
 
-func NewAssetsHandler(pixabay *assets.PixabayClient, iconify *assets.IconifyClient, cache *assets.Cache, uploads *service.UploadService) *AssetsHandler {
+func NewAssetsHandler(pixabay *assets.PixabayClient, iconify *assets.IconifyClient, sets *assets.IconSetStore, cache *assets.Cache, uploads *service.UploadService) *AssetsHandler {
 	return &AssetsHandler{
 		pixabay:     pixabay,
 		iconify:     iconify,
+		sets:        sets,
 		cache:       cache,
 		uploads:     uploads,
 		client:      &http.Client{Timeout: 30 * time.Second},
@@ -126,13 +128,38 @@ func (h *AssetsHandler) SearchIcons(c *gin.Context) {
 }
 
 func (h *AssetsHandler) IconSVG(c *gin.Context) {
-	body, err := h.iconify.IconSVG(c.Request.Context(), c.Param("prefix"), c.Param("name"))
+	prefix, name := c.Param("prefix"), c.Param("name")
+	// local generation from the npm-cdn-mirrored set data — the public api
+	// rate-limits aggressively and the data is immutable open data anyway
+	if body, err := h.sets.SVG(c.Request.Context(), prefix, name); err == nil {
+		c.Header("Cache-Control", "public, max-age=604800")
+		c.Data(http.StatusOK, "image/svg+xml", body)
+		return
+	}
+	body, err := h.iconify.IconSVG(c.Request.Context(), prefix, name)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "icon unreachable"})
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=86400")
 	c.Data(http.StatusOK, "image/svg+xml", body)
+}
+
+// IconsBatch renders a whole picker grid in one round trip — the panel posts
+// the search results once and receives every svg, replacing the 48 parallel
+// upstream fetches that exhausted the public api's rate limit.
+func (h *AssetsHandler) IconsBatch(c *gin.Context) {
+	var body struct {
+		Icons []string `json:"icons"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || len(body.Icons) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "icons required"})
+		return
+	}
+	if len(body.Icons) > 96 {
+		body.Icons = body.Icons[:96]
+	}
+	c.JSON(http.StatusOK, gin.H{"svgs": h.sets.BatchSVG(c.Request.Context(), body.Icons)})
 }
 
 func filepathExt(p string) string {

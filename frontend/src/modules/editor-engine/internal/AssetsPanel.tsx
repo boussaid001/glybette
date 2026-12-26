@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { searchAssets, searchIcons, acquireAsset, iconSvgUrl, streamUrl } from "@core/assets";
+import { searchAssets, searchIcons, acquireAsset, streamUrl, fetchIconBatch } from "@core/assets";
 import type { Asset, IconResult } from "@core/assets";
 import { insertAcquiredImage, insertAcquiredVideo, insertExternalIcon } from "./elementInsert";
 
@@ -28,6 +28,8 @@ export function AssetsPanel() {
   const [configured, setConfigured] = useState(true);
   const [loading, setLoading] = useState(false);
   const [inserting, setInserting] = useState<string | null>(null);
+  const [svgMap, setSvgMap] = useState<Record<string, string>>({});
+  const svgCache = useRef<Record<string, string>>({});
   const seq = useRef(0);
 
   // debounce keystrokes — upstream quota is precious, every search counts
@@ -42,7 +44,19 @@ export function AssetsPanel() {
     if (segment === "icons") {
       const q = debounced || "home";
       void searchIcons(q, 48)
-        .then((rows) => { if (seq.current === mine) setIcons(rows); })
+        .then((rows) => {
+          if (seq.current !== mine) return;
+          setIcons(rows);
+          // one batch request for the whole grid — the backend generates
+          // vectors locally from cdn-mirrored open data, no rate limits
+          const missing = rows.map((r) => r.full).filter((f) => !svgCache.current[f]);
+          if (missing.length) {
+            void fetchIconBatch(missing).then((svgs) => {
+              Object.assign(svgCache.current, svgs);
+              if (seq.current === mine) setSvgMap({ ...svgCache.current });
+            }).catch((err) => console.warn('[iconbatch]', err));
+          }
+        })
         .catch(() => { if (seq.current === mine) setIcons([]); })
         .finally(() => { if (seq.current === mine) setLoading(false); });
     } else {
@@ -86,9 +100,13 @@ export function AssetsPanel() {
     if (inserting) return;
     setInserting(icon.full);
     try {
-      const res = await fetch(iconSvgUrl(icon.prefix, icon.name));
-      const svg = await res.text();
-      if (svg.includes("<svg")) insertExternalIcon(svg);
+      // the grid batch almost always already has the vector — zero network
+      let svg = svgCache.current[icon.full];
+      if (!svg) {
+        const svgs = await fetchIconBatch([icon.full]);
+        svg = svgs[icon.full];
+      }
+      if (svg?.includes("<svg")) insertExternalIcon(svg);
     } finally {
       setInserting(null);
     }
@@ -148,7 +166,9 @@ export function AssetsPanel() {
             >
               {inserting === icon.full
                 ? <span className="ed-assets-spinner" />
-                : <img src={iconSvgUrl(icon.prefix, icon.name)} alt={icon.name} loading="lazy" />}
+                : svgMap[icon.full]
+                  ? <span className="ed-assets-iconrender" dangerouslySetInnerHTML={{ __html: svgMap[icon.full]! }} />
+                  : <span className="ed-assets-iconloading" />}
             </button>
           ))}
           {icons.length === 0 && <p className="ed-assets-empty">No icons match — try a simpler word.</p>}

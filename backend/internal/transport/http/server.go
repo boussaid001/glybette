@@ -32,11 +32,16 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 	co := handlers.NewCollabHandler(collabs)
 	fh := handlers.NewFontsHandler(service.NewFontService())
 	assetCache, cacheErr := assets.NewCache(cfg.UploadDir + "/../asset-cache")
+	iconSets, setsErr := assets.NewIconSetStore(cfg.UploadDir + "/../icon-sets")
+	if setsErr == nil {
+		iconSets.PreWarm(assets.PopularSets)
+	}
 	var ah *handlers.AssetsHandler
-	if cacheErr == nil {
+	if cacheErr == nil && setsErr == nil {
 		ah = handlers.NewAssetsHandler(
 			assets.NewPixabayClient(cfg.PixabayKey),
 			assets.NewIconifyClient(cfg.IconifyURL),
+			iconSets,
 			assetCache,
 			uploads,
 		)
@@ -112,6 +117,7 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 				authed.GET("/assets/search", ah.Search)
 				authed.GET("/assets/icons/search", ah.SearchIcons)
 				authed.GET("/assets/icons/svg/:prefix/:name", ah.IconSVG)
+				authed.POST("/assets/icons/batch", ah.IconsBatch)
 				authed.POST("/assets/acquire", ah.Acquire)
 			}
 			authed.GET("/documents/shared-with-me", co.SharedWithMe)

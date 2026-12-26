@@ -3245,7 +3245,9 @@ img.ed-share-collab-avatar { object-fit: cover; }
 }
 .ed-assets-iconbtn:hover { border-color: var(--violet); transform: scale(1.05); }
 .ed-assets-iconbtn img { width: 100%; height: 100%; object-fit: contain; filter: var(--ed-icon-filter, none); }
-.ed-root[data-theme="dark"] .ed-assets-iconbtn img { filter: invert(0.9); }
+.ed-assets-iconrender { display: grid; place-items: center; width: 100%; height: 100%; color: var(--text); }
+.ed-assets-iconrender svg { width: 100%; height: 100%; }
+.ed-assets-iconloading { width: 60%; height: 60%; border-radius: 6px; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .ed-assets-mediabtn {
   position: relative; aspect-ratio: 1; overflow: hidden; padding: 0;
   border: none; border-radius: 9px; cursor: pointer; background: var(--bg-input);

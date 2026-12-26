@@ -1,0 +1,251 @@
+package assets
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// IconSetStore serves icon vectors without touching the rate-limited public
+// API: the underlying data is MIT/Apache-licensed open data published as npm
+// packages, and jsDelivr (a CDN, no rate limit) mirrors them. Each set is
+// downloaded once ever, cached on disk permanently — icons are immutable, so
+// there is no ttl — and SVGs are generated locally from the vector bodies.
+type IconSetStore struct {
+	dir    string
+	client *http.Client
+	mu     sync.Mutex
+	sets   map[string]*iconSet // prefix -> parsed set (memory cache)
+	// negative cache: prefixes that don't exist, so typos don't hammer jsdelivr
+	missing map[string]bool
+	// singleflight — concurrent first-time requests share one download
+	inflight map[string]chan struct{}
+}
+
+type iconSet struct {
+	Width   int
+	Height  int
+	Icons   map[string]iconBody
+	Aliases map[string]string // alias name -> parent name
+}
+
+type iconBody struct {
+	Body   string `json:"body"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+type iconSetJSON struct {
+	Width   int                        `json:"width"`
+	Height  int                        `json:"height"`
+	Icons   map[string]iconBody        `json:"icons"`
+	Aliases map[string]json.RawMessage `json:"aliases"`
+}
+
+func NewIconSetStore(dir string) (*IconSetStore, error) {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, err
+	}
+	return &IconSetStore{
+		dir:      dir,
+		client:   &http.Client{Timeout: 20 * time.Second},
+		sets:     map[string]*iconSet{},
+		missing:  map[string]bool{},
+		inflight: map[string]chan struct{}{},
+	}, nil
+}
+
+// load returns the parsed set for a prefix, downloading it once if needed.
+// Concurrent first-time callers singleflight — one download, shared result.
+func (s *IconSetStore) load(ctx context.Context, prefix string) (*iconSet, error) {
+	for {
+		s.mu.Lock()
+		if set, ok := s.sets[prefix]; ok {
+			s.mu.Unlock()
+			return set, nil
+		}
+		if s.missing[prefix] {
+			s.mu.Unlock()
+			return nil, fmt.Errorf("unknown icon set")
+		}
+		if wait, ok := s.inflight[prefix]; ok {
+			s.mu.Unlock()
+			select {
+			case <-wait:
+				continue // downloader finished — re-read the cache
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		done := make(chan struct{})
+		s.inflight[prefix] = done
+		s.mu.Unlock()
+		set, err := s.fetchAndParse(ctx, prefix)
+		s.mu.Lock()
+		delete(s.inflight, prefix)
+		close(done)
+		s.mu.Unlock()
+		return set, err
+	}
+}
+
+func (s *IconSetStore) fetchAndParse(ctx context.Context, prefix string) (*iconSet, error) {
+	path := filepath.Join(s.dir, prefix+".json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		// not on disk — download once from the npm cdn mirror
+		url := fmt.Sprintf("https://cdn.jsdelivr.net/npm/@iconify-json/%s@1/icons.json", prefix)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := s.client.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 24<<20))
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound {
+			// genuine 404 — the set does not exist, negative-cache it.
+			// timeouts and 5xx are transient: they must never poison the
+			// cache, or one bad network moment kills a set for the process
+			s.mu.Lock()
+			s.missing[prefix] = true
+			s.mu.Unlock()
+			return nil, fmt.Errorf("icon set unavailable")
+		}
+		if err != nil || resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("icon set download failed")
+		}
+		raw = body
+		// atomic write — a crash mid-write never leaves a corrupt set behind
+		tmp := path + ".tmp"
+		if os.WriteFile(tmp, raw, 0o640) == nil {
+			_ = os.Rename(tmp, path)
+		}
+	}
+
+	var decoded iconSetJSON
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return nil, err
+	}
+	set := &iconSet{
+		Width:   decoded.Width,
+		Height:  decoded.Height,
+		Icons:   decoded.Icons,
+		Aliases: map[string]string{},
+	}
+	if set.Width == 0 {
+		set.Width = 24
+	}
+	if set.Height == 0 {
+		set.Height = 24
+	}
+	for alias, rawMsg := range decoded.Aliases {
+		var a struct {
+			Parent string `json:"parent"`
+		}
+		if json.Unmarshal(rawMsg, &a) == nil && a.Parent != "" {
+			set.Aliases[alias] = a.Parent
+		}
+	}
+	s.mu.Lock()
+	s.sets[prefix] = set
+	s.mu.Unlock()
+	return set, nil
+}
+
+// SVG renders one icon as standalone vector markup. fill=currentColor is the
+// iconify convention, so the canvas recolors it exactly like bundled icons.
+func (s *IconSetStore) SVG(ctx context.Context, prefix, name string) ([]byte, error) {
+	if strings.ContainsAny(prefix+name, "/\\") || prefix == "" || name == "" {
+		return nil, fmt.Errorf("invalid icon identifier")
+	}
+	set, err := s.load(ctx, prefix)
+	if err != nil {
+		return nil, err
+	}
+	iconName := name
+	if parent, ok := set.Aliases[name]; ok {
+		iconName = parent
+	}
+	icon, ok := set.Icons[iconName]
+	if !ok {
+		return nil, fmt.Errorf("icon not in set")
+	}
+	w, h := icon.Width, icon.Height
+	if w == 0 {
+		w = set.Width
+	}
+	if h == 0 {
+		h = set.Height
+	}
+	svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">%s</svg>`, w, h, w, h, icon.Body)
+	return []byte(svg), nil
+}
+
+// BatchSVG renders many icons in one pass — set loads fan out in parallel,
+// so a first-ever grid costs the slowest single set, not the sum of all.
+func (s *IconSetStore) BatchSVG(ctx context.Context, fullNames []string) map[string]string {
+	type result struct {
+		full string
+		svg  string
+	}
+	jobs := make(chan string, len(fullNames))
+	results := make(chan result, len(fullNames))
+	workers := 8
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for full := range jobs {
+				prefix, name, ok := strings.Cut(full, ":")
+				if !ok {
+					continue
+				}
+				if svg, err := s.SVG(ctx, prefix, name); err == nil {
+					results <- result{full, string(svg)}
+				}
+			}
+		}()
+	}
+	for _, full := range fullNames {
+		jobs <- full
+	}
+	close(jobs)
+	wg.Wait()
+	close(results)
+	out := map[string]string{}
+	for r := range results {
+		out[r.full] = r.svg
+	}
+	return out
+}
+
+// PreWarm downloads the highest-traffic sets in the background at startup —
+// the first user search then hits warm disk instead of cold CDN. Failure is
+// silent: lazy loading covers anything missed.
+func (s *IconSetStore) PreWarm(prefixes []string) {
+	for _, prefix := range prefixes {
+		go func(p string) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			_, _ = s.load(ctx, p)
+		}(prefix)
+	}
+}
+
+// PopularSets — the families that dominate iconify search results.
+var PopularSets = []string{
+	"mdi", "tabler", "lucide", "heroicons", "ph", "ic", "ri", "bx",
+	"carbon", "solar", "fa6-solid", "material-symbols", "ion", "feather",
+	"bi", "clarity", "majesticons", "mingcute", "circum", "hugeicons",
+}
