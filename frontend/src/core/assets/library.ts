@@ -48,11 +48,6 @@ export async function searchIcons(
   return getJson<{ icons: IconResult[]; total: number }>(`/api/v1/assets/icons/search?${params}`);
 }
 
-/** proxied icon svg — recolorable once inline */
-export function iconSvgUrl(prefix: string, name: string): string {
-  return `/api/v1/assets/icons/svg/${prefix}/${name}`;
-}
-
 /**
  * Downloads an upstream asset into local storage at the moment a user places
  * it in a design — Pixabay forbids permanent hotlinking, and local bytes make

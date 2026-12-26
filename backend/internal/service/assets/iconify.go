@@ -102,13 +102,3 @@ func (c *IconifyClient) SearchIcons(ctx context.Context, query string, limit, st
 	return out, nil
 }
 
-// IconSVG fetches the vector bytes for one icon — /{prefix}/{name}.svg is
-// iconify's render endpoint, height unconstrained so the canvas scales it.
-func (c *IconifyClient) IconSVG(ctx context.Context, prefix, name string) ([]byte, error) {
-	for _, s := range []string{prefix, name} {
-		if strings.ContainsAny(s, "/\\") || s == "" {
-			return nil, fmt.Errorf("invalid icon identifier")
-		}
-	}
-	return c.get(ctx, fmt.Sprintf("/%s/%s.svg?height=none", prefix, name))
-}

@@ -142,24 +142,6 @@ func (h *AssetsHandler) SearchIcons(c *gin.Context) {
 	c.JSON(http.StatusOK, payload{Icons: icons, Total: total})
 }
 
-func (h *AssetsHandler) IconSVG(c *gin.Context) {
-	prefix, name := c.Param("prefix"), c.Param("name")
-	// local generation from the npm-cdn-mirrored set data — the public api
-	// rate-limits aggressively and the data is immutable open data anyway
-	if body, err := h.sets.SVG(c.Request.Context(), prefix, name); err == nil {
-		c.Header("Cache-Control", "public, max-age=604800")
-		c.Data(http.StatusOK, "image/svg+xml", body)
-		return
-	}
-	body, err := h.iconify.IconSVG(c.Request.Context(), prefix, name)
-	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "icon unreachable"})
-		return
-	}
-	c.Header("Cache-Control", "public, max-age=86400")
-	c.Data(http.StatusOK, "image/svg+xml", body)
-}
-
 // IconsBatch renders a whole picker grid in one round trip — the panel posts
 // the search results once and receives every svg, replacing the 48 parallel
 // upstream fetches that exhausted the public api's rate limit.

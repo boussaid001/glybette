@@ -62,8 +62,8 @@ func TestCollabAccessFlow(t *testing.T) {
 	if _, err := collabs.CreateInvite(ctx, doc.ID, owner.ID, domain.RoleEditor, guest.Email); err != nil {
 		t.Fatalf("invite: %v", err)
 	}
-	if !collabs.CanWrite(ctx, doc.ID, guest.ID) {
-		t.Fatal("guest should be able to write as editor")
+	if access, err := collabs.Access(ctx, doc.ID, guest.ID); err != nil || (access != "owner" && access != domain.RoleEditor) {
+		t.Fatalf("guest should be able to write as editor, got access=%q err=%v", access, err)
 	}
 	if _, err := docs.Get(ctx, guest.ID, doc.ID); err != nil {
 		t.Fatalf("editor should read: %v", err)
@@ -84,11 +84,11 @@ func TestCollabAccessFlow(t *testing.T) {
 	if _, role, err := collabs.AcceptInvite(ctx, link.Token, other.ID); err != nil || role != domain.RoleViewer {
 		t.Fatalf("accept: %v role=%s", err, role)
 	}
-	if collabs.CanWrite(ctx, doc.ID, other.ID) {
-		t.Fatal("viewer must not write")
+	if access, _ := collabs.Access(ctx, doc.ID, other.ID); access == "owner" || access == domain.RoleEditor {
+		t.Fatalf("viewer must not write, got access=%q", access)
 	}
-	if !collabs.CanRead(ctx, doc.ID, other.ID) {
-		t.Fatal("viewer should read")
+	if access, err := collabs.Access(ctx, doc.ID, other.ID); err != nil || access == "" {
+		t.Fatalf("viewer should read, got access=%q err=%v", access, err)
 	}
 	if _, err := docs.Update(ctx, other.ID, doc.ID, doc.Title, doc.Data); err != ErrDocumentNotFound {
 		t.Fatalf("viewer write must fail, got %v", err)

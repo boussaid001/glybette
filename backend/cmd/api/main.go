@@ -41,6 +41,18 @@ func main() {
 	}
 	issuer := token.NewJWT(cfg.JWTSecret, cfg.JWTTTL)
 	auth := service.NewAuthService(cfg, store, store, store, mailer, issuer)
+
+	// refresh rows are write-only without sweeping — expired tokens would
+	// accumulate forever. hourly janitor, small and silent
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			_ = auth.SweepExpired(ctx)
+			cancel()
+		}
+	}()
 	docs := service.NewDocumentService(store)
 	brandKits := service.NewBrandKitService(store)
 	versions := service.NewVersionService(store, store)

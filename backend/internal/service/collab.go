@@ -48,17 +48,6 @@ func (s *CollabService) Access(ctx context.Context, documentID, userID string) (
 	return role, nil
 }
 
-// CanRead / CanWrite are the two gates every endpoint needs.
-func (s *CollabService) CanRead(ctx context.Context, documentID, userID string) bool {
-	access, err := s.Access(ctx, documentID, userID)
-	return err == nil && access != ""
-}
-
-func (s *CollabService) CanWrite(ctx context.Context, documentID, userID string) bool {
-	access, err := s.Access(ctx, documentID, userID)
-	return err == nil && (access == "owner" || access == domain.RoleEditor)
-}
-
 func (s *CollabService) ListCollaborators(ctx context.Context, documentID, requesterID string) ([]domain.Collaborator, error) {
 	doc, err := s.docs.DocumentByID(ctx, documentID)
 	if err != nil {

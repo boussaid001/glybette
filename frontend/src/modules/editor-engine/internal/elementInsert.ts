@@ -43,16 +43,6 @@ export function insertLine(variant: (typeof LINE_VARIANTS)[number]) {
   } as LineElement);
 }
 
-export function insertIcon(name: string) {
-  const size = 160;
-  const pos = centered(size, size);
-  insertElement({
-    id: newId(), type: "icon",
-    ...pos, width: size, height: size,
-    rotation: 0, opacity: 1,
-    icon: name, color: "#17171c",
-  } as IconElement);
-}
 
 export function insertTable() {
   const width = 760;

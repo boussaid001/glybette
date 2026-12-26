@@ -116,7 +116,6 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			if ah != nil {
 				authed.GET("/assets/search", ah.Search)
 				authed.GET("/assets/icons/search", ah.SearchIcons)
-				authed.GET("/assets/icons/svg/:prefix/:name", ah.IconSVG)
 				authed.POST("/assets/icons/batch", ah.IconsBatch)
 				authed.POST("/assets/acquire", ah.Acquire)
 			}
