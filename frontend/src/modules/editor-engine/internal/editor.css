@@ -359,17 +359,10 @@
 .ed-text-combo {
   display: flex;
   flex-direction: column;
-  gap: 3px;
   align-items: center;
-}
-.ed-text-combo strong {
-  font-size: 13px;
-  font-weight: 650;
-}
-.ed-text-combo small {
-  font-size: 10.5px;
-  color: var(--text-2);
-  font-weight: 400;
+  justify-content: center;
+  min-height: 64px;
+  padding: 12px 14px;
 }
 
 /* ---------- stage area ---------- */

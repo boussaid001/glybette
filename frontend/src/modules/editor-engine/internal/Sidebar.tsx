@@ -299,9 +299,21 @@ function shapePart(kind: ShapeKind, cx: number, cy: number, width: number, heigh
   };
 }
 
-const COMBOS: { label: string; desc: string; build: (docW: number, docH: number) => readonly Element[] }[] = [
+/* miniature live previews — each renders the composition's actual fonts,
+   layout and colors scaled down, like the combination cards in pro tools. */
+const pvCol: React.CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: "100%", gap: 2 };
+const pvRow: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "center", width: "100%", gap: 8 };
+
+const COMBOS: { label: string; desc: string; preview: React.ReactNode; build: (docW: number, docH: number) => readonly Element[] }[] = [
   {
     label: "Hero stack", desc: "eyebrow + display heading + body",
+    preview: (
+      <span style={{ ...pvCol, gap: 3 }}>
+        <span style={{ fontFamily: "Space Grotesk", fontSize: 6, fontWeight: 700, letterSpacing: 2.5, color: "#8b5cf6", textTransform: "uppercase" }}>Your tagline here</span>
+        <span style={{ fontFamily: "Bebas Neue", fontSize: 19, lineHeight: 1.1, textTransform: "uppercase", letterSpacing: 1, whiteSpace: "nowrap" }}>The big idea</span>
+        <span style={{ fontFamily: "Inter", fontSize: 6.5, color: "#8a8a94" }}>One sentence that explains everything clearly.</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -313,6 +325,12 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Quote + attribution", desc: "serif quote with credit line",
+    preview: (
+      <span style={{ ...pvCol, gap: 3 }}>
+        <span style={{ fontFamily: "Playfair Display", fontSize: 10.5, fontStyle: "italic", lineHeight: 1.25 }}>{"\u201cDesign is intelligence made visible.\u201d"}</span>
+        <span style={{ fontFamily: "Space Grotesk", fontSize: 6, fontWeight: 700, letterSpacing: 2, color: "#8b5cf6", textTransform: "uppercase" }}>Alina Brandon</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -323,6 +341,12 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Stat block", desc: "giant number + label",
+    preview: (
+      <span style={{ ...pvCol, gap: 1 }}>
+        <span style={{ fontFamily: "Archivo Black", fontSize: 26, lineHeight: 1, color: "#8b5cf6" }}>98%</span>
+        <span style={{ fontFamily: "Space Grotesk", fontSize: 6, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase" }}>Customer satisfaction</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -333,6 +357,11 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Call-to-action button", desc: "button shape + label",
+    preview: (
+      <span style={pvRow}>
+        <span style={{ background: "#8b5cf6", color: "#fff", borderRadius: 8, padding: "6px 18px", fontFamily: "Space Grotesk", fontSize: 10, fontWeight: 700 }}>Get started</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -343,6 +372,14 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Sale badge", desc: "burst + bold offer",
+    preview: (
+      <span style={{ ...pvRow, position: "relative" }}>
+        <svg viewBox="0 0 44 44" width="46" height="46" aria-hidden="true" style={{ flexShrink: 0 }}>
+          <path d="M22 4l2.5 5.2 5.4-1.8.8 5.7 5.7.8-1.8 5.4L39 22l-4.4 2.7 1.8 5.4-5.7.8-.8 5.7-5.4-1.8L22 40l-2.5-5.2-5.4 1.8-.8-5.7-5.7-.8 1.8-5.4L5 22l4.4-2.7-1.8-5.4 5.7-.8.8-5.7 5.4 1.8z" fill="#ff5c8a" />
+        </svg>
+        <span style={{ position: "absolute", fontFamily: "Anton", fontSize: 10, color: "#fff", letterSpacing: 0.5 }}>SALE</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -353,6 +390,13 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Section divider", desc: "rules + small caps label",
+    preview: (
+      <span style={pvRow}>
+        <span style={{ flex: 1, height: 1.5, background: "#c9c9d4", borderRadius: 1 }} />
+        <span style={{ fontFamily: "Space Grotesk", fontSize: 7.5, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", whiteSpace: "nowrap" }}>Chapter two</span>
+        <span style={{ flex: 1, height: 1.5, background: "#c9c9d4", borderRadius: 1 }} />
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -364,6 +408,13 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Price drop", desc: "struck old price + bold new one",
+    preview: (
+      <span style={{ ...pvCol, gap: 0 }}>
+        <span style={{ fontFamily: "Inter", fontSize: 9, color: "#9a9aa5", textDecoration: "line-through" }}>{"\u20ac49"}</span>
+        <span style={{ fontFamily: "Archivo Black", fontSize: 22, lineHeight: 1.1, color: "#8b5cf6" }}>{"\u20ac29"}</span>
+        <span style={{ fontFamily: "Space Grotesk", fontSize: 5.5, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase" }}>Limited time</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -375,6 +426,11 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Retro echo", desc: "three-layer depth type",
+    preview: (
+      <span style={pvRow}>
+        <span style={{ fontFamily: "Alfa Slab One", fontSize: 20, color: "#17171c", textShadow: "2.5px 2.5px 0 #ff6b7a, 5px 5px 0 #b58cff" }}>Echo</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       const spec = { content: "Echo", fontFamily: "Alfa Slab One", fontSize: 170, fontWeight: 400, width: 1100 } as const;
@@ -387,6 +443,11 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Glitch", desc: "rgb-split layered type",
+    preview: (
+      <span style={pvRow}>
+        <span style={{ fontFamily: "Archivo Black", fontSize: 17, textTransform: "uppercase", color: "#17171c", textShadow: "-2px 0 0 #ff2d55, 2px 0 0 #00e5ff" }}>Glitch</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       const spec = { content: "Glitch", fontFamily: "Archivo Black", fontSize: 150, fontWeight: 400, uppercase: true, width: 1100 } as const;
@@ -399,6 +460,12 @@ const COMBOS: { label: string; desc: string; build: (docW: number, docH: number)
   },
   {
     label: "Heading pair", desc: "serif + script contrast",
+    preview: (
+      <span style={{ ...pvCol, gap: 0 }}>
+        <span style={{ fontFamily: "Playfair Display", fontSize: 10, fontWeight: 500 }}>The art of</span>
+        <span style={{ fontFamily: "Lobster", fontSize: 17, lineHeight: 1.2, color: "#8b5cf6" }}>simplicity</span>
+      </span>
+    ),
     build: (w, h) => {
       const cy = h / 2;
       return [
@@ -458,9 +525,15 @@ function TextPanel() {
 
       <div className="ed-panel-section">Text sets</div>
       {COMBOS.map((combo) => (
-        <button key={combo.label} type="button" className="ed-text-btn ed-text-combo" onClick={() => insertCombo(combo.build)}>
-          <strong>{combo.label}</strong>
-          <small>{combo.desc}</small>
+        <button
+          key={combo.label}
+          type="button"
+          className="ed-text-btn ed-text-combo"
+          onClick={() => insertCombo(combo.build)}
+          title={`${combo.label} — ${combo.desc}`}
+          aria-label={`Insert ${combo.label}: ${combo.desc}`}
+        >
+          {combo.preview}
         </button>
       ))}
     </div>
