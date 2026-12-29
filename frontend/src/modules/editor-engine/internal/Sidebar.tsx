@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { addElement, addPage, newId } from "@core/document";
-import type { ShapeKind, TextElement } from "@core/document";
+import type { Element, ShapeKind, TextElement } from "@core/document";
 import { useDocumentStore } from "./documentStore";
+import { preloadFontPreviews } from "./fontCatalog";
 import { UploadsPanel } from "./UploadsPanel";
 import { ElementsExtras } from "./ElementsPanelContent";
 import { AssetsPanel } from "./AssetsPanel";
@@ -34,11 +35,60 @@ const SHAPE_PRESETS: { kind: ShapeKind; label: string; fill: string; cornerRadiu
   { kind: "rect", label: "Ink block", fill: "#17171c" },
 ];
 
-const TEXT_PRESETS = [
-  { label: "Add a heading", content: "Add a heading", fontSize: 96, fontWeight: 700, fontFamily: "Space Grotesk", height: 130 },
-  { label: "Add a subheading", content: "Add a subheading", fontSize: 48, fontWeight: 600, fontFamily: "Space Grotesk", height: 70 },
-  { label: "Add body text", content: "Add body text — click and type to replace this placeholder.", fontSize: 30, fontWeight: 400, fontFamily: "Inter", height: 110 },
-];
+/**
+ * Text insertion architecture — every preset is a partial text element the
+ * inserter centers on the slide. Combos are multi-element compositions
+ * (button+label, layered echo, hero stacks) inserted under one groupId so
+ * they move as a unit, exactly like Canva's font combinations.
+ */
+type TextSpec = {
+  readonly content: string;
+  readonly fontFamily: string;
+  readonly fontSize: number;
+  readonly fontWeight: number;
+  readonly color?: string;
+  readonly align?: "left" | "center" | "right";
+  readonly lineHeight?: number;
+  readonly width?: number;
+  readonly height?: number;
+  readonly italic?: boolean;
+  readonly underline?: boolean;
+  readonly strikethrough?: boolean;
+  readonly uppercase?: boolean;
+  readonly letterSpacing?: number;
+  readonly effect?: TextElement["effect"];
+  readonly animation?: TextElement["animation"];
+  readonly opacity?: number;
+  readonly rotation?: number;
+};
+
+function textElement(spec: TextSpec, cx: number, cy: number, docW: number): TextElement {
+  const width = spec.width ?? 1100;
+  const lines = spec.content.split("\n").length;
+  const height = spec.height ?? Math.ceil(spec.fontSize * 1.4 * (spec.lineHeight ?? 1.15) * lines);
+  return {
+    id: newId(), type: "text",
+    x: Math.round((docW - width) / 2 + cx),
+    y: Math.round(cy - height / 2),
+    width, height,
+    rotation: spec.rotation ?? 0,
+    opacity: spec.opacity ?? 1,
+    content: spec.content,
+    fontFamily: spec.fontFamily,
+    fontSize: spec.fontSize,
+    fontWeight: spec.fontWeight,
+    color: spec.color ?? "#17171c",
+    align: spec.align ?? "center",
+    lineHeight: spec.lineHeight ?? 1.15,
+    ...(spec.italic ? { italic: true } : {}),
+    ...(spec.underline ? { underline: true } : {}),
+    ...(spec.strikethrough ? { strikethrough: true } : {}),
+    ...(spec.uppercase ? { uppercase: true } : {}),
+    ...(spec.letterSpacing ? { letterSpacing: spec.letterSpacing } : {}),
+    ...(spec.effect ? { effect: spec.effect } : {}),
+    ...(spec.animation ? { animation: spec.animation } : {}),
+  };
+}
 
 function insertShape(kind: ShapeKind, fill: string, cornerRadius = 0) {
   const { doc, activePageId, mutate, select } = useDocumentStore.getState();
@@ -109,21 +159,24 @@ function insertPremium(preset: (typeof PREMIUM_SHAPES)[number]) {
   select(el.id);
 }
 
-function insertText(preset: (typeof TEXT_PRESETS)[number]) {
+function insertTextSpec(spec: TextSpec) {
   const { doc, activePageId, mutate, select } = useDocumentStore.getState();
   const pageId = activePageId ?? doc?.pages[0]?.id;
   if (!doc || !pageId) return;
-  const width = 900;
-  const el: TextElement = {
-    id: newId(), type: "text",
-    x: (doc.width - width) / 2, y: doc.height / 2 - preset.height / 2,
-    width, height: preset.height, rotation: 0, opacity: 1,
-    content: preset.content, fontFamily: preset.fontFamily,
-    fontSize: preset.fontSize, fontWeight: preset.fontWeight,
-    color: "#17171c", align: "center", lineHeight: 1.15,
-  };
+  const el = textElement(spec, 0, doc.height / 2, doc.width);
   mutate((d) => addElement(d, pageId, el));
   select(el.id);
+}
+
+/** Multi-element composition — all members share one groupId and land selected together. */
+function insertCombo(build: (docW: number, docH: number) => readonly Element[]) {
+  const { doc, activePageId, mutate, select } = useDocumentStore.getState();
+  const pageId = activePageId ?? doc?.pages[0]?.id;
+  if (!doc || !pageId) return;
+  const groupId = newId();
+  const els = build(doc.width, doc.height).map((el) => ({ ...el, groupId }) as Element);
+  mutate((d) => els.reduce((acc, el) => addElement(acc, pageId, el), d));
+  select(els.map((el) => el.id));
 }
 
 
@@ -176,19 +229,238 @@ function ElementsPanel() {
   );
 }
 
+/* ---- text preset catalog ----
+   every entry double-click editable on canvas; the floating toolbar retunes
+   font, effect, spacing and animation after insertion. */
+
+const BASIC_TEXTS: { label: string; spec: TextSpec; previewFont?: number }[] = [
+  { label: "Add a heading", spec: { content: "Add a heading", fontFamily: "Space Grotesk", fontSize: 96, fontWeight: 700 } },
+  { label: "Add a subheading", spec: { content: "Add a subheading", fontFamily: "Space Grotesk", fontSize: 48, fontWeight: 600 } },
+  { label: "Add body text", spec: { content: "Add body text — click and type to replace this placeholder.", fontFamily: "Inter", fontSize: 30, fontWeight: 400 } },
+  { label: "Add a caption", spec: { content: "A small caption for context", fontFamily: "Inter", fontSize: 22, fontWeight: 400, color: "#6b6b76" } },
+  { label: "Add an eyebrow label", spec: { content: "New collection", fontFamily: "Space Grotesk", fontSize: 24, fontWeight: 700, uppercase: true, letterSpacing: 6, color: "#8b5cf6" } },
+  { label: "Add a quote line", spec: { content: "Simplicity is the ultimate sophistication.", fontFamily: "Lora", fontSize: 44, fontWeight: 400, italic: true } },
+];
+
+const FONT_STYLES: { label: string; spec: TextSpec }[] = [
+  { label: "Hero display", spec: { content: "Make it big", fontFamily: "Bebas Neue", fontSize: 170, fontWeight: 400, uppercase: true, letterSpacing: 2 } },
+  { label: "Poster bold", spec: { content: "Bold statement", fontFamily: "Anton", fontSize: 130, fontWeight: 400, uppercase: true } },
+  { label: "Slab impact", spec: { content: "Heavy hitter", fontFamily: "Alfa Slab One", fontSize: 110, fontWeight: 400 } },
+  { label: "Editorial", spec: { content: "The editorial voice", fontFamily: "Abril Fatface", fontSize: 100, fontWeight: 400 } },
+  { label: "Elegant serif", spec: { content: "Timeless elegance", fontFamily: "Playfair Display", fontSize: 96, fontWeight: 500, italic: true } },
+  { label: "Condensed caps", spec: { content: "Condensed energy", fontFamily: "Oswald", fontSize: 90, fontWeight: 600, uppercase: true, letterSpacing: 4 } },
+  { label: "Script flourish", spec: { content: "With a flourish", fontFamily: "Lobster", fontSize: 100, fontWeight: 400 } },
+  { label: "Handwritten note", spec: { content: "Written by hand", fontFamily: "Caveat", fontSize: 90, fontWeight: 700 } },
+  { label: "Signature", spec: { content: "Sign here", fontFamily: "Satisfy", fontSize: 84, fontWeight: 400 } },
+  { label: "Retro casual", spec: { content: "Retro vibes", fontFamily: "Pacifico", fontSize: 90, fontWeight: 400 } },
+  { label: "Terminal mono", spec: { content: "> run the numbers", fontFamily: "JetBrains Mono", fontSize: 56, fontWeight: 700 } },
+  { label: "Typewriter", spec: { content: "Chapter one. It began quietly.", fontFamily: "Space Mono", fontSize: 52, fontWeight: 400 } },
+];
+
+const EFFECT_TEXTS: { label: string; spec: TextSpec; previewStyle?: Record<string, string> }[] = [
+  { label: "Shadow text", spec: { content: "Soft shadow", fontFamily: "Montserrat", fontSize: 100, fontWeight: 800, effect: { type: "shadow" } },
+    previewStyle: { textShadow: "2px 3px 4px rgba(0,0,0,0.4)" } },
+  { label: "Lifted text", spec: { content: "Floating high", fontFamily: "Poppins", fontSize: 100, fontWeight: 800, effect: { type: "lift" } },
+    previewStyle: { textShadow: "0 6px 10px rgba(0,0,0,0.35)" } },
+  { label: "Outlined text", spec: { content: "Crisp outline", fontFamily: "Archivo Black", fontSize: 100, fontWeight: 400, color: "#17171c", effect: { type: "outline", color: "#8b5cf6" } },
+    previewStyle: { textShadow: "1px 0 0 #8b5cf6, -1px 0 0 #8b5cf6, 0 1px 0 #8b5cf6, 0 -1px 0 #8b5cf6" } },
+  { label: "Hollow text", spec: { content: "Hollow", fontFamily: "Archivo Black", fontSize: 110, fontWeight: 400, uppercase: true, effect: { type: "hollow" } },
+    previewStyle: { WebkitTextStroke: "1px #17171c", color: "transparent" } },
+  { label: "Highlight marker", spec: { content: "Highlighted", fontFamily: "Space Grotesk", fontSize: 80, fontWeight: 700, effect: { type: "background", color: "#d7ff3f" } },
+    previewStyle: { background: "#d7ff3f", padding: "0 8px", borderRadius: "4px" } },
+  { label: "Neon glow", spec: { content: "Neon nights", fontFamily: "Space Grotesk", fontSize: 100, fontWeight: 700, color: "#38e1ff", effect: { type: "shadow", color: "#38e1ff" } },
+    previewStyle: { color: "#38e1ff", textShadow: "0 0 8px #38e1ff" } },
+  { label: "Ghost watermark", spec: { content: "Draft", fontFamily: "Anton", fontSize: 260, fontWeight: 400, uppercase: true, opacity: 0.1, width: 1500 },
+    previewStyle: { opacity: "0.25" } },
+  { label: "Vertical text", spec: { content: "Sideways", fontFamily: "Oswald", fontSize: 64, fontWeight: 600, uppercase: true, letterSpacing: 8, rotation: -90, width: 700 },
+    previewStyle: { writingMode: "vertical-rl", fontSize: "13px", letterSpacing: "2px" } },
+];
+
+const ANIMATED_TEXTS: { label: string; spec: TextSpec }[] = [
+  { label: "Typewriter headline", spec: { content: "Watch me type out.", fontFamily: "Space Grotesk", fontSize: 90, fontWeight: 700, animation: { type: "typewriter", durationMs: 1400, delayMs: 0 } } },
+  { label: "Fade-in headline", spec: { content: "I fade in gently", fontFamily: "Space Grotesk", fontSize: 90, fontWeight: 700, animation: { type: "fade", durationMs: 900, delayMs: 0 } } },
+  { label: "Rising headline", spec: { content: "I rise into place", fontFamily: "Space Grotesk", fontSize: 90, fontWeight: 700, animation: { type: "rise", durationMs: 800, delayMs: 0 } } },
+  { label: "Popping headline", spec: { content: "I pop!", fontFamily: "Poppins", fontSize: 90, fontWeight: 800, animation: { type: "pop", durationMs: 600, delayMs: 0 } } },
+];
+
+const LIST_TEXTS: { label: string; spec: TextSpec }[] = [
+  { label: "Bullet list", spec: { content: "\u2022  First point lands here\n\u2022  Second point follows\n\u2022  Third point wraps up", fontFamily: "Inter", fontSize: 34, fontWeight: 400, align: "left", lineHeight: 1.7 } },
+  { label: "Numbered list", spec: { content: "1.  First step\n2.  Second step\n3.  Third step", fontFamily: "Inter", fontSize: 34, fontWeight: 400, align: "left", lineHeight: 1.7 } },
+  { label: "Checklist", spec: { content: "\u2713  Already done\n\u2713  Also finished\n\u25cb  Still pending", fontFamily: "Inter", fontSize: 34, fontWeight: 400, align: "left", lineHeight: 1.7 } },
+];
+
+/* ---- combos: multi-element compositions, grouped on insert ---- */
+
+function shapePart(kind: ShapeKind, cx: number, cy: number, width: number, height: number, fill: string, cornerRadius = 0) {
+  return {
+    id: newId(), type: "shape" as const, shapeKind: kind,
+    x: cx - width / 2, y: cy - height / 2, width, height,
+    rotation: 0, opacity: 1, fill, stroke: "transparent", strokeWidth: 0, cornerRadius,
+  };
+}
+
+const COMBOS: { label: string; desc: string; build: (docW: number, docH: number) => readonly Element[] }[] = [
+  {
+    label: "Hero stack", desc: "eyebrow + display heading + body",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        textElement({ content: "Your tagline here", fontFamily: "Space Grotesk", fontSize: 26, fontWeight: 700, uppercase: true, letterSpacing: 6, color: "#8b5cf6" }, 0, cy - 210, w),
+        textElement({ content: "The big idea", fontFamily: "Bebas Neue", fontSize: 170, fontWeight: 400, uppercase: true, width: 1400 }, 0, cy - 40, w),
+        textElement({ content: "One sentence that explains everything clearly and concisely.", fontFamily: "Inter", fontSize: 32, fontWeight: 400, color: "#55555f" }, 0, cy + 150, w),
+      ];
+    },
+  },
+  {
+    label: "Quote + attribution", desc: "serif quote with credit line",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        textElement({ content: "\u201cDesign is intelligence made visible.\u201d", fontFamily: "Playfair Display", fontSize: 60, fontWeight: 500, italic: true }, 0, cy - 40, w),
+        textElement({ content: "Alina Brandon", fontFamily: "Space Grotesk", fontSize: 24, fontWeight: 700, uppercase: true, letterSpacing: 5, color: "#8b5cf6" }, 0, cy + 110, w),
+      ];
+    },
+  },
+  {
+    label: "Stat block", desc: "giant number + label",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        textElement({ content: "98%", fontFamily: "Archivo Black", fontSize: 240, fontWeight: 400, color: "#8b5cf6" }, 0, cy - 60, w),
+        textElement({ content: "Customer satisfaction", fontFamily: "Space Grotesk", fontSize: 30, fontWeight: 700, uppercase: true, letterSpacing: 5 }, 0, cy + 160, w),
+      ];
+    },
+  },
+  {
+    label: "Call-to-action button", desc: "button shape + label",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        shapePart("rect", w / 2, cy, 520, 120, "#8b5cf6", 30),
+        textElement({ content: "Get started", fontFamily: "Space Grotesk", fontSize: 44, fontWeight: 700, color: "#ffffff", width: 520, height: 120 }, 0, cy, w),
+      ];
+    },
+  },
+  {
+    label: "Sale badge", desc: "burst + bold offer",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        shapePart("burst", w / 2, cy, 420, 420, "#ff5c8a"),
+        textElement({ content: "SALE", fontFamily: "Anton", fontSize: 110, fontWeight: 400, color: "#ffffff", uppercase: true, width: 420, height: 200 }, 0, cy, w),
+      ];
+    },
+  },
+  {
+    label: "Section divider", desc: "rules + small caps label",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        shapePart("rect", w / 2 - 420, cy, 300, 5, "#c9c9d4"),
+        textElement({ content: "Chapter two", fontFamily: "Space Grotesk", fontSize: 30, fontWeight: 700, uppercase: true, letterSpacing: 6, width: 460, height: 60 }, 0, cy, w),
+        shapePart("rect", w / 2 + 420, cy, 300, 5, "#c9c9d4"),
+      ];
+    },
+  },
+  {
+    label: "Price drop", desc: "struck old price + bold new one",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        textElement({ content: "\u20ac49", fontFamily: "Inter", fontSize: 48, fontWeight: 400, color: "#9a9aa5", strikethrough: true }, 0, cy - 150, w),
+        textElement({ content: "\u20ac29", fontFamily: "Archivo Black", fontSize: 150, fontWeight: 400, color: "#8b5cf6" }, 0, cy, w),
+        textElement({ content: "Limited time", fontFamily: "Space Grotesk", fontSize: 26, fontWeight: 700, uppercase: true, letterSpacing: 5 }, 0, cy + 160, w),
+      ];
+    },
+  },
+  {
+    label: "Retro echo", desc: "three-layer depth type",
+    build: (w, h) => {
+      const cy = h / 2;
+      const spec = { content: "Echo", fontFamily: "Alfa Slab One", fontSize: 170, fontWeight: 400, width: 1100 } as const;
+      return [
+        textElement({ ...spec, color: "#b58cff" }, 16, cy + 16, w),
+        textElement({ ...spec, color: "#ff6b7a" }, 8, cy + 8, w),
+        textElement({ ...spec, color: "#17171c" }, 0, cy, w),
+      ];
+    },
+  },
+  {
+    label: "Glitch", desc: "rgb-split layered type",
+    build: (w, h) => {
+      const cy = h / 2;
+      const spec = { content: "Glitch", fontFamily: "Archivo Black", fontSize: 150, fontWeight: 400, uppercase: true, width: 1100 } as const;
+      return [
+        textElement({ ...spec, color: "#ff2d55" }, -9, cy, w),
+        textElement({ ...spec, color: "#00e5ff" }, 9, cy, w),
+        textElement({ ...spec, color: "#17171c" }, 0, cy, w),
+      ];
+    },
+  },
+  {
+    label: "Heading pair", desc: "serif + script contrast",
+    build: (w, h) => {
+      const cy = h / 2;
+      return [
+        textElement({ content: "The art of", fontFamily: "Playfair Display", fontSize: 80, fontWeight: 500 }, 0, cy - 90, w),
+        textElement({ content: "simplicity", fontFamily: "Lobster", fontSize: 120, fontWeight: 400, color: "#8b5cf6" }, 0, cy + 60, w),
+      ];
+    },
+  },
+];
+
+/** Every google family referenced by the catalog — batched into one preview load. */
+const TEXT_CATALOG_FAMILIES = [
+  ...BASIC_TEXTS, ...FONT_STYLES, ...EFFECT_TEXTS, ...ANIMATED_TEXTS, ...LIST_TEXTS,
+].map((item) => item.spec.fontFamily);
+
 function TextPanel() {
+  useEffect(() => {
+    preloadFontPreviews(TEXT_CATALOG_FAMILIES);
+  }, []);
+
+  const renderSpecButton = (label: string, spec: TextSpec, previewStyle?: Record<string, string>) => (
+    <button key={label} type="button" className="ed-text-btn" onClick={() => insertTextSpec(spec)}>
+      <span style={{
+        fontFamily: spec.fontFamily,
+        fontSize: spec.fontSize >= 90 ? 20 : spec.fontSize >= 50 ? 16 : 13,
+        fontWeight: spec.fontWeight,
+        fontStyle: spec.italic ? "italic" : undefined,
+        textTransform: spec.uppercase ? "uppercase" : undefined,
+        letterSpacing: spec.letterSpacing ? Math.min(3, spec.letterSpacing / 3) : undefined,
+        textDecoration: spec.strikethrough ? "line-through" : undefined,
+        whiteSpace: "pre-line",
+        ...previewStyle,
+      } as React.CSSProperties}>
+        {label.replace(/^Add (a |an )?/, "")}
+      </span>
+    </button>
+  );
+
   return (
     <div className="ed-panel-list">
-      <p className="ed-panel-hint">Text blocks land centered — double-click text on the slide to edit it.</p>
-      {TEXT_PRESETS.map((preset) => (
-        <button key={preset.label} type="button" className="ed-text-btn" onClick={() => insertText(preset)}>
-          <span style={{
-            fontFamily: preset.fontFamily,
-            fontSize: preset.fontSize > 60 ? 22 : preset.fontSize > 40 ? 17 : 13,
-            fontWeight: preset.fontWeight,
-          }}>
-            {preset.label}
-          </span>
+      <p className="ed-panel-hint">One click inserts — double-click text on the slide to edit it.</p>
+
+      <div className="ed-panel-section">Basics</div>
+      {BASIC_TEXTS.map((item) => renderSpecButton(item.label, item.spec))}
+
+      <div className="ed-panel-section">Font styles</div>
+      {FONT_STYLES.map((item) => renderSpecButton(item.label, item.spec))}
+
+      <div className="ed-panel-section">Effects</div>
+      {EFFECT_TEXTS.map((item) => renderSpecButton(item.label, item.spec, item.previewStyle))}
+
+      <div className="ed-panel-section">Animated</div>
+      {ANIMATED_TEXTS.map((item) => renderSpecButton(item.label, item.spec))}
+
+      <div className="ed-panel-section">Lists</div>
+      {LIST_TEXTS.map((item) => renderSpecButton(item.label, item.spec))}
+
+      <div className="ed-panel-section">Text sets</div>
+      {COMBOS.map((combo) => (
+        <button key={combo.label} type="button" className="ed-text-btn ed-text-combo" onClick={() => insertCombo(combo.build)}>
+          <strong>{combo.label}</strong>
+          <small>{combo.desc}</small>
         </button>
       ))}
     </div>
