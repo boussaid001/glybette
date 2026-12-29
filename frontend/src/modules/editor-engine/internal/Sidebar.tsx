@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addElement, addPage, newId } from "@core/document";
 import type { ShapeKind, TextElement } from "@core/document";
 import { useDocumentStore } from "./documentStore";
@@ -208,30 +208,38 @@ function usePanelWidth() {
     return saved >= PANEL_MIN && saved <= PANEL_MAX ? saved : PANEL_MIN;
   });
   const dragState = useRef<{ startX: number; startWidth: number } | null>(null);
+  // ref mirror so the drag handlers never go stale mid-gesture
+  const widthRef = useRef(width);
+  // persisting here rather than in endDrag: the final pointermove's state
+  // update may not have flushed when pointerup fires, so a ref read there
+  // lags a few px behind the true end position. effects flush with the
+  // authoritative width — the drag simply writes a few extra times.
+  useEffect(() => {
+    widthRef.current = width;
+    localStorage.setItem(PANEL_WIDTH_KEY, String(width));
+  }, [width]);
 
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
+  // plain handlers — a drag strip re-rendering with its panel is nothing,
+  // and skipping memoization keeps the closure over widthRef trivially correct
+  const onPointerDown = (e: React.PointerEvent) => {
     dragState.current = { startX: e.clientX, startWidth: widthRef.current };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     document.body.style.userSelect = "none";
     document.body.style.cursor = "col-resize";
-  }, []);
-  // ref mirror so the drag handlers never go stale mid-gesture
-  const widthRef = useRef(width);
-  useEffect(() => { widthRef.current = width; }, [width]);
+  };
 
-  const onPointerMove = useCallback((e: React.PointerEvent) => {
+  const onPointerMove = (e: React.PointerEvent) => {
     if (!dragState.current) return;
     const next = Math.min(PANEL_MAX, Math.max(PANEL_MIN, dragState.current.startWidth + (e.clientX - dragState.current.startX)));
     setWidth(next);
-  }, []);
+  };
 
-  const endDrag = useCallback(() => {
+  const endDrag = () => {
     if (!dragState.current) return;
     dragState.current = null;
     document.body.style.userSelect = "";
     document.body.style.cursor = "";
-    localStorage.setItem(PANEL_WIDTH_KEY, String(widthRef.current));
-  }, []);
+  };
 
   return { width, handleProps: { onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag } };
 }
