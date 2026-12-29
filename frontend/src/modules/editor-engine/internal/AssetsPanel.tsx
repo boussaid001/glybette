@@ -5,6 +5,14 @@ import { insertAcquiredImage, insertAcquiredVideo, insertExternalIcon } from "./
 
 type Segment = "icons" | "photo" | "illustration" | "gif" | "video";
 
+const SEGMENT_ICONS: Record<Segment, string> = {
+  icons: "M12 2 2 12l10 10 10-10z M12 7l-5 5 5 5 5-5z", // layered shapes — vector glyphs
+  photo: "M3 5h18v14H3z M3 15l5-5 4 4 3-3 6 6 M15 8.5h.01", // image
+  illustration: "M12 19l7-7 3 3-7 7-3-3z M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z M2 2l7.586 7.586", // pen tool
+  gif: "M4 5h16v14H4z M8 5v14 M16 5v14 M4 10h4 M4 15h4 M16 10h4 M16 15h4", // film strip
+  video: "M8 5.5v13l11-6.5z", // play
+};
+
 const SEGMENTS: { id: Segment; label: string }[] = [
   { id: "icons", label: "Icons" },
   { id: "photo", label: "Photos" },
@@ -199,8 +207,13 @@ export function AssetsPanel() {
             className={`ed-assets-segment${segment === s.id ? " is-active" : ""}`}
             onClick={() => setSegment(s.id)}
             data-testid={`segment-${s.id}`}
+            title={s.label}
+            aria-label={s.label}
           >
-            {s.label}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={SEGMENT_ICONS[s.id]} />
+            </svg>
+            <span className="ed-assets-segment-label">{s.label}</span>
           </button>
         ))}
       </div>

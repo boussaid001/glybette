@@ -3193,15 +3193,31 @@ img.ed-share-collab-avatar { object-fit: cover; }
   flex: 1; border: none; background: none; outline: none;
   color: var(--text); font-size: 13px; font-family: inherit; min-width: 0;
 }
-.ed-assets-segments { display: flex; gap: 4px; }
-.ed-assets-segment {
-  flex: 1; padding: 6px 0; border: none; border-radius: 8px;
-  background: transparent; color: var(--text-2);
-  font-size: 11.5px; font-weight: 600; cursor: pointer;
-  transition: background .12s, color .12s;
+.ed-assets-segments {
+  display: flex; gap: 2px; padding: 3px;
+  background: color-mix(in srgb, var(--bg-input) 70%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 11px;
 }
-.ed-assets-segment:hover { color: var(--text); }
-.ed-assets-segment.is-active { background: color-mix(in srgb, var(--violet) 14%, transparent); color: var(--violet); }
+.ed-assets-segment {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 7px 2px 6px; border: none; border-radius: 8px;
+  background: transparent; color: color-mix(in srgb, var(--text) 80%, transparent);
+  font-size: 9.5px; font-weight: 650; letter-spacing: 0.01em; cursor: pointer;
+  transition: background .12s, color .12s, box-shadow .12s;
+}
+/* the panel is narrow — five full-size labels clipped the last tab mid-letter,
+   so the control stacks a glyph over a compact label instead */
+.ed-assets-segment svg { flex-shrink: 0; }
+.ed-assets-segment:hover:not(.is-active) {
+  color: var(--text);
+  background: var(--hover);
+}
+.ed-assets-segment.is-active {
+  background: var(--violet);
+  color: #fff;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--violet) 45%, transparent);
+}
 .ed-assets-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .ed-assets-icons { grid-template-columns: repeat(6, 1fr); }
 .ed-assets-iconbtn {
