@@ -211,29 +211,68 @@ export function EditorWorkspace({
     state.select(copies.map((c) => c.id));
   };
 
-  // ---- autosave: debounce revisions, save serialized payload ----
+  // ---- autosave: debounce revisions, retry failures with backoff ----
+  // a dropped save used to strand the document in "error" until the user
+  // happened to type again — transient failures (expired access cookie at
+  // minute 15, a restarted backend, a network blip) cost real work. saves
+  // now retry three times before surfacing, and every persist reads live
+  // state at execution time so retries always write the latest content.
   useEffect(() => {
     if (revision === 0) return;
-    const timer = window.setTimeout(async () => {
+    let cancelled = false;
+    const timers: number[] = [];
+    const attemptSave = (attempt: number) => {
       const state = useDocumentStore.getState();
       if (!state.doc) return;
       state.setSaveState("saving");
-      try {
-        await persist(state.doc.title, serializeDocument(state.doc));
-        useDocumentStore.getState().setSaveState("saved");
-      } catch {
-        useDocumentStore.getState().setSaveState("error");
-      }
-    }, 1200);
-    return () => window.clearTimeout(timer);
+      persist(state.doc.title, serializeDocument(state.doc))
+        .then(() => {
+          if (!cancelled) useDocumentStore.getState().setSaveState("saved");
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (attempt < 3) {
+            timers.push(window.setTimeout(() => attemptSave(attempt + 1), (attempt + 1) * 2000));
+          } else {
+            useDocumentStore.getState().setSaveState("error");
+          }
+        });
+    };
+    const debounce = window.setTimeout(() => attemptSave(0), 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(debounce);
+      timers.forEach((t) => window.clearTimeout(t));
+    };
   }, [revision, persist]);
 
-  // flush on leave — best effort, the debounce usually beats it
+  // ---- periodic force-save: the safety net beneath the debounce ----
+  // anything still dirty or errored after 30s saves regardless of whether
+  // new revisions arrive — closing the tab no longer gambles on one request.
   useEffect(() => {
-    const flush = () => {
+    const id = window.setInterval(() => {
       const state = useDocumentStore.getState();
-      if (state.doc && state.saveState === "dirty") {
+      if (!state.doc) return;
+      if (state.saveState !== "dirty" && state.saveState !== "error") return;
+      state.setSaveState("saving");
+      persist(state.doc.title, serializeDocument(state.doc))
+        .then(() => useDocumentStore.getState().setSaveState("saved"))
+        .catch(() => useDocumentStore.getState().setSaveState("error"));
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, [persist]);
+
+  // flush on leave — and warn when closing would genuinely gamble with work.
+  // best-effort persist still fires (it often lands), but a dirty or errored
+  // document now raises the browser's leave confirmation instead of losing
+  // edits silently, which is how "Saved" used to lie.
+  useEffect(() => {
+    const flush = (e: BeforeUnloadEvent) => {
+      const state = useDocumentStore.getState();
+      if (!state.doc) return;
+      if (state.saveState === "dirty" || state.saveState === "error") {
         void persist(state.doc.title, serializeDocument(state.doc));
+        e.preventDefault();
       }
     };
     window.addEventListener("beforeunload", flush);

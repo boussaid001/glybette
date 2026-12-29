@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
   user_id    TEXT NOT NULL REFERENCES users(id),
   token_hash TEXT NOT NULL UNIQUE,
   revoked    INTEGER NOT NULL DEFAULT 0,
+  revoked_at TEXT NOT NULL DEFAULT '',
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
@@ -156,6 +157,7 @@ CREATE TABLE IF NOT EXISTS brand_kits (
 		`ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE documents ADD COLUMN share_token TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE refresh_tokens ADD COLUMN revoked_at TEXT NOT NULL DEFAULT ''`,
 	} {
 		if _, err = db.Exec(col); err != nil &&
 			!strings.Contains(err.Error(), "duplicate column") {
@@ -320,10 +322,14 @@ VALUES (?,?,?,?,?,?)`,
 func (s *Store) ValidByHash(ctx context.Context, tokenHash string) (*domain.RefreshToken, error) {
 	var t domain.RefreshToken
 	var expires, created string
+	// rotation leeway: a token revoked within the last 45s is still honored
+	// once more — beyond the window reuse is treated as theft and rejected
+	grace := time.Now().UTC().Add(-45 * time.Second).Format(rfc)
 	err := s.db.QueryRowContext(ctx, `
 SELECT id,user_id,token_hash,revoked,expires_at,created_at
-FROM refresh_tokens WHERE token_hash = ? AND revoked = 0 AND expires_at > ?`,
-		tokenHash, time.Now().UTC().Format(rfc)).
+FROM refresh_tokens WHERE token_hash = ? AND expires_at > ?
+  AND (revoked = 0 OR (revoked_at != '' AND revoked_at > ?))`,
+		tokenHash, time.Now().UTC().Format(rfc), grace).
 		Scan(&t.ID, &t.UserID, &t.TokenHash, &t.Revoked, &expires, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, repository.ErrNotFound
@@ -338,7 +344,8 @@ FROM refresh_tokens WHERE token_hash = ? AND revoked = 0 AND expires_at > ?`,
 
 func (s *Store) Revoke(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE refresh_tokens SET revoked = 1 WHERE id = ?`, id)
+		`UPDATE refresh_tokens SET revoked = 1, revoked_at = ? WHERE id = ?`,
+		time.Now().UTC().Format(rfc), id)
 	return err
 }
 

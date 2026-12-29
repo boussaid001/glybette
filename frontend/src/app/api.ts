@@ -1,6 +1,10 @@
 // Thin API client for the Glybette backend. Sessions live in HttpOnly
 // cookies set by the server — nothing token-shaped is readable from JS.
 // Same-origin in production (nginx proxies /api/), Vite dev proxy locally.
+import { authFetch, warmSession } from "@core/session";
+
+export { warmSession };
+
 const API = "/api/v1";
 
 export type SessionUser = {
@@ -30,7 +34,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers: { "Content-Type": "application/json" },
   };
   if (body !== undefined) init.body = JSON.stringify(body);
-  const res = await fetch(API + path, init);
+  // auth endpoints use plain fetch — a 401 there is final, and the refresh
+  // endpoint must never retry through itself. everything else rides the
+  // shared rotation primitive: expired access cookies heal invisibly.
+  const res = path.startsWith("/auth/")
+    ? await fetch(API + path, init)
+    : await authFetch(API + path, init);
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as {
     error?: string;
@@ -76,7 +85,7 @@ export async function me(): Promise<SessionUser> {
 
 // refresh rotates the cookie pair — called when the access cookie lapses.
 export async function refresh(): Promise<SessionUser> {
-  const data = await post<{ user: SessionUser }>("/auth/refresh");
+  const data = await request<{ user: SessionUser }>("POST", "/auth/refresh", {});
   return data.user;
 }
 
@@ -110,11 +119,9 @@ export type DocumentMeta = {
 
 export type DocumentFull = DocumentMeta & { data: string; shareToken?: string };
 
-export async function listDocuments(): Promise<DocumentMeta[]> {
-  const res = await fetch(`${API}/documents?limit=50`, { credentials: "include" });
-  if (!res.ok) throw new ApiError("Could not load documents", res.status);
-  const data = (await res.json()) as { documents: DocumentMeta[] };
-  return data.documents ?? [];
+export function listDocuments(): Promise<DocumentMeta[]> {
+  return request<{ documents: DocumentMeta[] }>("GET", "/documents?limit=50")
+    .then((d) => d.documents ?? []);
 }
 
 export function createDocument(body: {
@@ -129,16 +136,8 @@ export function createDocument(body: {
   );
 }
 
-export async function getDocument(id: string): Promise<DocumentFull> {
-  const res = await fetch(`${API}/documents/${id}`, { credentials: "include" });
-  const data = (await res.json().catch(() => ({}))) as {
-    error?: string;
-    document?: DocumentFull;
-  };
-  if (!res.ok || !data.document) {
-    throw new ApiError(data.error ?? "Document not found", res.status);
-  }
-  return data.document;
+export function getDocument(id: string): Promise<DocumentFull> {
+  return request<{ document: DocumentFull }>("GET", `/documents/${id}`).then((d) => d.document);
 }
 
 export function updateDocument(id: string, body: { title: string; data: string }) {
@@ -175,11 +174,9 @@ export type CollaboratorInfo = {
   createdAt: string;
 };
 
-export async function listCollaborators(documentId: string): Promise<CollaboratorInfo[]> {
-  const res = await fetch(`${API}/documents/${documentId}/collaborators`, { credentials: "include" });
-  if (!res.ok) throw new ApiError("Could not load collaborators", res.status);
-  const data = (await res.json()) as { collaborators: CollaboratorInfo[] };
-  return data.collaborators ?? [];
+export function listCollaborators(documentId: string): Promise<CollaboratorInfo[]> {
+  return request<{ collaborators: CollaboratorInfo[] }>("GET", `/documents/${documentId}/collaborators`)
+    .then((d) => d.collaborators ?? []);
 }
 
 export function removeCollaborator(documentId: string, userId: string) {
@@ -198,11 +195,9 @@ export function acceptInvite(token: string) {
   );
 }
 
-export async function listSharedWithMe(): Promise<DocumentMeta[]> {
-  const res = await fetch(`${API}/documents/shared-with-me`, { credentials: "include" });
-  if (!res.ok) throw new ApiError("Could not load shared documents", res.status);
-  const data = (await res.json()) as { documents: DocumentMeta[] };
-  return data.documents ?? [];
+export function listSharedWithMe(): Promise<DocumentMeta[]> {
+  return request<{ documents: DocumentMeta[] }>("GET", "/documents/shared-with-me")
+    .then((d) => d.documents ?? []);
 }
 
 // ---- uploads ----
@@ -216,17 +211,15 @@ export type UploadMeta = {
   createdAt: string;
 };
 
-export async function listUploads(): Promise<UploadMeta[]> {
-  const res = await fetch(`${API}/uploads`, { credentials: "include" });
-  if (!res.ok) throw new ApiError("Could not load uploads", res.status);
-  const data = (await res.json()) as { uploads: UploadMeta[] };
-  return data.uploads ?? [];
+export function listUploads(): Promise<UploadMeta[]> {
+  return request<{ uploads: UploadMeta[] }>("GET", "/uploads")
+    .then((d) => d.uploads ?? []);
 }
 
 export async function uploadFile(file: File): Promise<UploadMeta> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(`${API}/uploads`, {
+  const res = await authFetch(`${API}/uploads`, {
     method: "POST",
     credentials: "include",
     body: form,

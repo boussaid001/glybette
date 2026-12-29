@@ -5,6 +5,8 @@
  * are cached server-side for 24h (a Pixabay terms requirement).
  */
 
+import { authFetch } from "../session";
+
 export type AssetType = "photo" | "illustration" | "vector" | "gif" | "video";
 
 export interface Asset {
@@ -25,7 +27,7 @@ export interface IconResult {
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(path, { credentials: "include" });
+  const res = await authFetch(path);
   if (!res.ok) throw new Error(`assets request failed: ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -55,9 +57,8 @@ export async function searchIcons(
  * Idempotent per URL server-side.
  */
 export async function acquireAsset(url: string, name: string): Promise<{ id: string; url: string }> {
-  const res = await fetch("/api/v1/assets/acquire", {
+  const res = await authFetch("/api/v1/assets/acquire", {
     method: "POST",
-    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url, name }),
   });
@@ -75,9 +76,8 @@ export function streamUrl(upstreamUrl: string): string {
  *  currentColor, so tiles adapt to the theme automatically) */
 export async function fetchIconBatch(fullNames: string[]): Promise<Record<string, string>> {
   if (!fullNames.length) return {};
-  const res = await fetch("/api/v1/assets/icons/batch", {
+  const res = await authFetch("/api/v1/assets/icons/batch", {
     method: "POST",
-    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ icons: fullNames }),
   });
