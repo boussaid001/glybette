@@ -33,7 +33,7 @@ func seedDoc(t *testing.T, svc *DocumentService, ownerID string) *domain.Documen
 func TestCollabAccessFlow(t *testing.T) {
 	store := newTestStore(t)
 	docs := NewDocumentService(store)
-	collabs := NewCollabService(store, store, store)
+	collabs := NewCollabService(store, store, store, nil, "http://test")
 	docs.AccessOf = func(ctx context.Context, docID, userID string) string {
 		access, err := collabs.Access(ctx, docID, userID)
 		if err != nil || access == "owner" {
@@ -107,7 +107,7 @@ func TestCollabAccessFlow(t *testing.T) {
 
 func TestCollabOwnerNeverLosesAccess(t *testing.T) {
 	store := newTestStore(t)
-	collabs := NewCollabService(store, store, store)
+	collabs := NewCollabService(store, store, store, nil, "http://test")
 	ctx := context.Background()
 	owner := &domain.User{ID: "u-o2", Email: "o@test.dev"}
 	if _, err := store.Upsert(ctx, owner); err != nil {

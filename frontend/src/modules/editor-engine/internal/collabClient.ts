@@ -12,6 +12,8 @@
 import { applyPatch, diffDocs, type DocPatch, type PresentationDocument } from "@core/document";
 import { useDocumentStore } from "./documentStore";
 import { useCollabStore } from "./collabStore";
+import { useCommentsStore } from "./commentsStore";
+import type { CommentItem } from "./commentsTypes";
 
 type ServerMessage = {
   type: string;
@@ -22,6 +24,7 @@ type ServerMessage = {
   self?: { id: string; name: string; color: string; avatarUrl?: string };
   peers?: { id: string; name: string; color: string; avatarUrl?: string }[];
   peer?: { id: string; name: string; color: string; avatarUrl?: string };
+  data?: unknown;
 };
 
 export class CollabClient {
@@ -105,6 +108,19 @@ export class CollabClient {
       case "patch":
         if (msg.patch) this.applyRemote(msg.patch);
         break;
+      case "comment-added":
+        useCommentsStore.getState().upsertRemote(msg.data as CommentItem);
+        break;
+      case "comment-resolved": {
+        const d = msg.data as { id: string; resolved: boolean };
+        if (d?.id) useCommentsStore.getState().resolveRemote(d.id, d.resolved);
+        break;
+      }
+      case "comment-deleted": {
+        const d = msg.data as { id: string };
+        if (d?.id) useCommentsStore.getState().removeRemote(d.id);
+        break;
+      }
     }
   }
 

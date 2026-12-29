@@ -11,6 +11,11 @@ type CommentsState = {
   add: (api: CommentsApi, documentId: string, body: { pageId: string; body: string; x: number; y: number }) => Promise<void>;
   resolve: (api: CommentsApi, documentId: string, commentId: string, resolved: boolean) => Promise<void>;
   remove: (api: CommentsApi, documentId: string, commentId: string) => Promise<void>;
+  /** Realtime sync entry points — applied from collab websocket events. Idempotent
+   *  because the author's own REST mutation already updated local state. */
+  upsertRemote: (comment: CommentItem) => void;
+  resolveRemote: (commentId: string, resolved: boolean) => void;
+  removeRemote: (commentId: string) => void;
   setPlacing: (placing: boolean) => void;
   setDraftPin: (pin: { x: number; y: number } | null) => void;
   setPanelOpen: (open: boolean) => void;
@@ -41,6 +46,17 @@ export const useCommentsStore = create<CommentsState>((set, get) => ({
   },
   remove: async (api, documentId, commentId) => {
     await api.remove(documentId, commentId);
+    set({ comments: get().comments.filter((c) => c.id !== commentId) });
+  },
+  upsertRemote: (comment) => {
+    const existing = get().comments;
+    if (existing.some((c) => c.id === comment.id)) return;
+    set({ comments: [...existing, comment] });
+  },
+  resolveRemote: (commentId, resolved) => {
+    set({ comments: get().comments.map((c) => (c.id === commentId ? { ...c, resolved } : c)) });
+  },
+  removeRemote: (commentId) => {
     set({ comments: get().comments.filter((c) => c.id !== commentId) });
   },
   setPlacing: (placing) => set({ placing, draftPin: null }),

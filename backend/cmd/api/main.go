@@ -61,7 +61,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("uploads: %v", err)
 	}
-	collabs := service.NewCollabService(store, store, store)
+	collabs := service.NewCollabService(store, store, store, mailer, cfg.AppURL)
 	// Document access now honors collaborator roles, not just ownership.
 	docs.AccessOf = func(ctx context.Context, docID, userID string) string {
 		access, err := collabs.Access(ctx, docID, userID)

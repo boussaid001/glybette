@@ -58,3 +58,53 @@ func OTPEmail(code, email, appURL string) string {
 </table>
 </body></html>`
 }
+
+// InviteEmail renders the collaboration invite: who invited you, which design,
+// and one button straight into it. Same mail-client-safe subset as OTPEmail.
+func InviteEmail(inviterName, docTitle, role, joinURL string) string {
+	if inviterName == "" {
+		inviterName = "A teammate"
+	}
+	verb := "edit"
+	if role == "viewer" {
+		verb = "view"
+	}
+	return `<!doctype html>
+<html><body style="margin:0;padding:0;background:#f4f3ee;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3ee;padding:44px 16px;">
+<tr><td align="center">
+<table role="presentation" width="440" cellpadding="0" cellspacing="0" style="max-width:440px;width:100%;">
+
+  <tr><td align="center" style="padding-bottom:26px;">
+    <span style="display:inline-block;background:#171821;color:#d7ff3f;border-radius:9px;width:30px;height:30px;line-height:30px;text-align:center;font-family:Arial,sans-serif;font-weight:700;font-size:14px;">G</span>
+    <span style="font-family:Arial,sans-serif;font-size:15px;font-weight:700;color:#171821;vertical-align:middle;margin-left:7px;">Glybette</span>
+  </td></tr>
+
+  <tr><td style="background:#fffdf8;border:1px solid #e8e6dd;border-radius:16px;padding:34px 32px;">
+    <div style="font-family:Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#a3a4ad;">
+      Collaboration invite
+    </div>
+    <div style="margin-top:8px;font-family:Arial,sans-serif;font-size:21px;font-weight:700;color:#171821;letter-spacing:-0.01em;">
+      ` + html.EscapeString(inviterName) + ` invited you to ` + verb + `
+    </div>
+    <div style="margin-top:10px;font-family:Arial,sans-serif;font-size:13.5px;line-height:1.65;color:#5f616e;">
+      You have been invited to collaborate on <b style="color:#171821;">` + html.EscapeString(docTitle) + `</b>.
+      Open the link below to join — you can create a free account in seconds if you are new.
+    </div>
+
+    <div style="margin-top:24px;text-align:center;">
+      <a href="` + html.EscapeString(joinURL) + `" style="display:inline-block;background:#171821;color:#d7ff3f;border-radius:12px;padding:14px 34px;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;">
+        Open the design
+      </a>
+    </div>
+
+    <div style="margin-top:22px;font-family:Arial,sans-serif;font-size:12px;line-height:1.6;color:#a3a4ad;">
+      Once inside, you will see each other&#8217;s cursors live and can edit and comment together in real time.
+    </div>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body></html>`
+}

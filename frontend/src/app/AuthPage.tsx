@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, login, oauthURL, requestCode, verifyCode } from "./api";
 import "./auth.css";
 
@@ -25,6 +25,7 @@ function safeNext(next: string | null): string {
 export default function AuthPage({ mode }: AuthPageProps) {
   const signup = mode === "signup";
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState<"email" | "code">("email");
   const [usePassword, setUsePassword] = useState(false);
@@ -404,7 +405,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
 
               <p className="lp-auth-swap">
                 {signup ? "Already have an account?" : "New to Glybette?"}{" "}
-                <Link to={signup ? "/signin" : "/signup"}>
+                <Link to={{ pathname: signup ? "/signin" : "/signup", search: location.search }}>
                   {signup ? "Sign in" : "Create one"}
                 </Link>
               </p>

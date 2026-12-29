@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -112,10 +113,24 @@ func countPages(data string) int {
 
 type CommentHandler struct {
 	comments *service.CommentService
+	hub      *CollabHub
 }
 
-func NewCommentHandler(comments *service.CommentService) *CommentHandler {
-	return &CommentHandler{comments: comments}
+func NewCommentHandler(comments *service.CommentService, hub *CollabHub) *CommentHandler {
+	return &CommentHandler{comments: comments, hub: hub}
+}
+
+// publish fires the comment event into every open editing session — comments
+// write over REST but must render live for collaborators, exactly like cursors.
+func (h *CommentHandler) publish(docID, event string, payload any) {
+	if h.hub == nil {
+		return
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	h.hub.BroadcastToDoc(docID, wsMessage{Type: event, Data: raw})
 }
 
 type commentDTO struct {
@@ -175,11 +190,13 @@ func (h *CommentHandler) Add(c *gin.Context) {
 		commentErr(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"comment": commentDTO{
+	dto := commentDTO{
 		ID: cm.ID, PageID: cm.PageID, AuthorName: cm.AuthorName, Body: cm.Body,
 		X: cm.X, Y: cm.Y, Resolved: cm.Resolved,
 		CreatedAt: cm.CreatedAt.UTC().Format(time.RFC3339),
-	}})
+	}
+	h.publish(c.Param("id"), "comment-added", dto)
+	c.JSON(http.StatusCreated, gin.H{"comment": dto})
 }
 
 func (h *CommentHandler) Resolve(c *gin.Context) {
@@ -194,6 +211,7 @@ func (h *CommentHandler) Resolve(c *gin.Context) {
 		commentErr(c, err)
 		return
 	}
+	h.publish(c.Param("id"), "comment-resolved", gin.H{"id": c.Param("commentId"), "resolved": body.Resolved})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -202,5 +220,6 @@ func (h *CommentHandler) Delete(c *gin.Context) {
 		commentErr(c, err)
 		return
 	}
+	h.publish(c.Param("id"), "comment-deleted", gin.H{"id": c.Param("commentId")})
 	c.JSON(http.StatusNoContent, gin.H{})
 }

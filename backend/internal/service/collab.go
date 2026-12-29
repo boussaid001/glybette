@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log"
 
 	"glybette.com/backend/internal/domain"
+	"glybette.com/backend/internal/mail"
 	"glybette.com/backend/internal/repository"
 )
 
@@ -22,10 +24,12 @@ type CollabService struct {
 	collabs repository.CollabRepository
 	docs    repository.DocumentRepository
 	users   repository.UserRepository
+	mailer  mail.Mailer
+	appURL  string
 }
 
-func NewCollabService(c repository.CollabRepository, d repository.DocumentRepository, u repository.UserRepository) *CollabService {
-	return &CollabService{collabs: c, docs: d, users: u}
+func NewCollabService(c repository.CollabRepository, d repository.DocumentRepository, u repository.UserRepository, mailer mail.Mailer, appURL string) *CollabService {
+	return &CollabService{collabs: c, docs: d, users: u, mailer: mailer, appURL: appURL}
 }
 
 // Access resolves how a user may touch a document: "owner", "editor",
@@ -116,8 +120,29 @@ func (s *CollabService) CreateInvite(ctx context.Context, documentID, requesterI
 				DocumentID: documentID, UserID: user.ID, Role: role,
 			})
 		}
+		s.sendInviteEmail(ctx, requesterID, email, doc.Title, role, invite.Token)
 	}
 	return invite, nil
+}
+
+// sendInviteEmail delivers the join link — fire-and-logged, never fatal:
+// the token is already returned to the owner who can share it manually.
+func (s *CollabService) sendInviteEmail(ctx context.Context, inviterID, toEmail, docTitle, role, token string) {
+	if s.mailer == nil {
+		return
+	}
+	name := ""
+	if inviter, err := s.users.ByID(ctx, inviterID); err == nil {
+		name = inviter.Name
+		if name == "" {
+			name = inviter.Email
+		}
+	}
+	joinURL := s.appURL + "/join/" + token
+	body := mail.InviteEmail(name, docTitle, role, joinURL)
+	if err := s.mailer.Send(ctx, toEmail, "You've been invited to collaborate on Glybette", body); err != nil {
+		log.Printf("invite email to %s failed: %v", toEmail, err)
+	}
 }
 
 // AcceptInvite converts a token into collaborator access for the logged-in user.

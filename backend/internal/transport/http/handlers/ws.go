@@ -53,6 +53,7 @@ type wsMessage struct {
 	Peer     *wsPeer         `json:"peer,omitempty"`
 	Role     string          `json:"role,omitempty"`
 	Self     *wsPeer         `json:"self,omitempty"`
+	Data     json.RawMessage `json:"data,omitempty"`
 }
 
 type wsPeer struct {
@@ -147,6 +148,13 @@ func (h *CollabHub) remove(client *wsClient) {
 	if lastForUser {
 		h.broadcastExcept(client.docID, client, wsMessage{Type: "peer-leave", Peer: &wsPeer{ID: client.userID}})
 	}
+}
+
+// BroadcastToDoc pushes an out-of-band event to every connected editor of a
+// document — used for comment lifecycle events, which are authored over REST
+// but must appear live in every open session.
+func (h *CollabHub) BroadcastToDoc(docID string, msg wsMessage) {
+	h.broadcastExcept(docID, nil, msg)
 }
 
 func (h *CollabHub) broadcastExcept(docID string, except *wsClient, msg wsMessage) {

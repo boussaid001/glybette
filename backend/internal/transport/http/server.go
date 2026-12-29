@@ -28,7 +28,8 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 	uh := handlers.NewUploadHandler(uploads)
 	bh := handlers.NewBrandKitHandler(brandKits)
 	vh := handlers.NewVersionHandler(versions, docs)
-	ch := handlers.NewCommentHandler(comments)
+	hub := handlers.NewCollabHub()
+	ch := handlers.NewCommentHandler(comments, hub)
 	co := handlers.NewCollabHandler(collabs)
 	fh := handlers.NewFontsHandler(service.NewFontService())
 	assetCache, cacheErr := assets.NewCache(cfg.UploadDir + "/../asset-cache")
@@ -46,7 +47,6 @@ func NewRouter(cfg *config.Config, auth *service.AuthService, docs *service.Docu
 			uploads,
 		)
 	}
-	hub := handlers.NewCollabHub()
 	parseAccess := func(raw string) (string, error) {
 		claims, err := issuer.Parse(raw)
 		if err != nil {
