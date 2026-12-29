@@ -229,12 +229,35 @@
 
 /* panel */
 .ed-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 236px;
+  flex-shrink: 0;
   border-right: 1px solid var(--line);
   background: var(--bg-rail);
   animation: ed-panel-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* manual widening — a forgiving 10px hit strip on the panel's right edge,
+   visually quiet until hovered or dragged */
+.ed-panel-resize {
+  position: absolute;
+  top: 0; right: -5px;
+  width: 10px; height: 100%;
+  cursor: col-resize;
+  z-index: 20;
+  touch-action: none;
+}
+.ed-panel-resize::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 4px;
+  width: 2px; height: 100%;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.ed-panel-resize:hover::after, .ed-panel-resize:active::after {
+  background: color-mix(in srgb, var(--violet) 65%, transparent);
 }
 @keyframes ed-panel-in { from { opacity: 0; transform: translateX(-8px); } }
 .ed-panel-head {
@@ -3218,8 +3241,8 @@ img.ed-share-collab-avatar { object-fit: cover; }
   color: #fff;
   box-shadow: 0 1px 4px color-mix(in srgb, var(--violet) 45%, transparent);
 }
-.ed-assets-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.ed-assets-icons { grid-template-columns: repeat(6, 1fr); }
+.ed-assets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.ed-assets-icons { grid-template-columns: repeat(auto-fill, minmax(27px, 1fr)); }
 .ed-assets-iconbtn {
   aspect-ratio: 1; display: grid; place-items: center;
   border: 1px solid transparent; border-radius: 9px;

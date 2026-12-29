@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { addElement, addPage, newId } from "@core/document";
 import type { ShapeKind, TextElement } from "@core/document";
 import { useDocumentStore } from "./documentStore";
@@ -195,6 +195,47 @@ function TextPanel() {
   );
 }
 
+const PANEL_WIDTH_KEY = "glybette.panelWidth";
+const PANEL_MIN = 236;
+const PANEL_MAX = 560;
+
+/** Manual panel widening — users browsing dense media grids need more
+ *  columns than the default rail affords. Drag the edge handle; the width
+ *  persists across sessions. */
+function usePanelWidth() {
+  const [width, setWidth] = useState(() => {
+    const saved = Number(localStorage.getItem(PANEL_WIDTH_KEY));
+    return saved >= PANEL_MIN && saved <= PANEL_MAX ? saved : PANEL_MIN;
+  });
+  const dragState = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  const onPointerDown = useCallback((e: React.PointerEvent) => {
+    dragState.current = { startX: e.clientX, startWidth: widthRef.current };
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+  }, []);
+  // ref mirror so the drag handlers never go stale mid-gesture
+  const widthRef = useRef(width);
+  useEffect(() => { widthRef.current = width; }, [width]);
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    if (!dragState.current) return;
+    const next = Math.min(PANEL_MAX, Math.max(PANEL_MIN, dragState.current.startWidth + (e.clientX - dragState.current.startX)));
+    setWidth(next);
+  }, []);
+
+  const endDrag = useCallback(() => {
+    if (!dragState.current) return;
+    dragState.current = null;
+    document.body.style.userSelect = "";
+    document.body.style.cursor = "";
+    localStorage.setItem(PANEL_WIDTH_KEY, String(widthRef.current));
+  }, []);
+
+  return { width, handleProps: { onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag } };
+}
+
 export function Sidebar({
   uploadsApi,
   brandApi,
@@ -206,6 +247,7 @@ export function Sidebar({
   projectsApi: ProjectsApi;
   currentDocumentId: string | null;
 }) {
+  const panelWidth = usePanelWidth();
   const [tab, setTab] = useState<Tab | null>("templates");
   const toggle = (id: Tab) => setTab((cur) => (cur === id ? null : id));
   const addBlankPage = () => {
@@ -241,7 +283,15 @@ export function Sidebar({
         </button>
       </nav>
       {tab && (
-        <aside className={`ed-panel ed-panel-${tab}`} aria-label={`${tab} panel`}>
+        <aside className={`ed-panel ed-panel-${tab}`} aria-label={`${tab} panel`} style={{ width: panelWidth.width }}>
+          <div
+            className="ed-panel-resize"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize panel"
+            title="Drag to resize"
+            {...panelWidth.handleProps}
+          />
           <div className="ed-panel-head">
             <strong>{TABS.find((t) => t.id === tab)?.label}</strong>
           </div>
