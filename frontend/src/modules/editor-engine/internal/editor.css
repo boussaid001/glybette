@@ -3310,12 +3310,3 @@ img.ed-share-collab-avatar { object-fit: cover; }
 .ed-assets-loadmore:disabled { cursor: default; opacity: 0.75; }
 .ed-assets-loadmore .ed-assets-spinner { width: 13px; height: 13px; }
 
-.ed-assets-credit {
-  margin-top: auto;
-  padding: 10px 4px 2px;
-  font-size: 9px;
-  letter-spacing: 0.02em;
-  text-align: center;
-  color: color-mix(in srgb, var(--text-2) 55%, transparent);
-}
-.ed-assets-credit a { color: inherit; }

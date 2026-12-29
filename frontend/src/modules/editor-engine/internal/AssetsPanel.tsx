@@ -303,11 +303,6 @@ export function AssetsPanel() {
         </button>
       )}
 
-      {segment !== "icons" && (
-        <p className="ed-assets-credit">
-          Media by <a href="https://pixabay.com" target="_blank" rel="noreferrer">Pixabay</a>
-        </p>
-      )}
     </div>
   );
 }
